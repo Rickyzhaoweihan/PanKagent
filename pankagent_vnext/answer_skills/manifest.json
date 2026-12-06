@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "bundle_version": "1.10.3",
+  "bundle_version": "1.10.4",
   "source": {
     "repository": "https://github.com/RingoMao/PanKagent-BIM-skills",
     "commit": "40cb7f5b08a2082a4f67ae7198591d92fa0c175d",
@@ -13,7 +13,7 @@
   },
   "sha256": {
     "upstream/schema_skill.json": "f5e817a481c45cd2f59f9a8634a26cbea03e4caee24f8fcaa8d2c951dbe37ac3",
-    "bim/schema_skill.json": "58562ab3855f796ef678e3f679ca8b49fff3948a8ae78a6e6250260beee14c88",
+    "bim/schema_skill.json": "655fe82f5081bd726a51fbb09ce5e312580937f2310424e5809a84c1f91090de",
     "upstream/functional_data_interpretation_skill.json": "d5abc065f9990bcb07be5c189c84d54167195f2d72abe18adb96d99d84218b80",
     "bim/functional_data_interpretation_skill.json": "163a5e1a1146ab5384a324a1d3b4daa52a23636343411fcba30de6eb99dd2591",
     "upstream/general_interpretation.json": "04cbefac55095f2fa652c8ce2c0ad2ee89b09400268bdab81277eb3c32c92668",
@@ -744,6 +744,16 @@
     "readability": {
       "version": "1.10.1",
       "reason": "Plain-language uncertainty, readable field labels and citation-preserving deduplication; no change to evidence or provider."
+    },
+    "canonical_qtl_fields": {
+      "version": "202612-canonical-v1",
+      "reviewed_on": "2026-12-06",
+      "fields": [
+        "credible_set_id",
+        "credible_set_size",
+        "credible_set_purity"
+      ],
+      "scope": "Canonical field names only; statistical and source-specific interpretation unchanged. Original upstream files and saved evidence retained."
     }
   },
   "oversized_result_contract": {

@@ -3,7 +3,7 @@
   "provenance": {
     "bundle_manifest": {
       "version": 1,
-      "bundle_version": "1.10.3",
+      "bundle_version": "1.10.4",
       "source": {
         "repository": "https://github.com/RingoMao/PanKagent-BIM-skills",
         "commit": "40cb7f5b08a2082a4f67ae7198591d92fa0c175d",
@@ -16,7 +16,7 @@
       },
       "sha256": {
         "upstream/schema_skill.json": "f5e817a481c45cd2f59f9a8634a26cbea03e4caee24f8fcaa8d2c951dbe37ac3",
-        "bim/schema_skill.json": "58562ab3855f796ef678e3f679ca8b49fff3948a8ae78a6e6250260beee14c88",
+        "bim/schema_skill.json": "655fe82f5081bd726a51fbb09ce5e312580937f2310424e5809a84c1f91090de",
         "upstream/functional_data_interpretation_skill.json": "d5abc065f9990bcb07be5c189c84d54167195f2d72abe18adb96d99d84218b80",
         "bim/functional_data_interpretation_skill.json": "163a5e1a1146ab5384a324a1d3b4daa52a23636343411fcba30de6eb99dd2591",
         "upstream/general_interpretation.json": "04cbefac55095f2fa652c8ce2c0ad2ee89b09400268bdab81277eb3c32c92668",
@@ -747,6 +747,16 @@
         "readability": {
           "version": "1.10.1",
           "reason": "Plain-language uncertainty, readable field labels and citation-preserving deduplication; no change to evidence or provider."
+        },
+        "canonical_qtl_fields": {
+          "version": "202612-canonical-v1",
+          "reviewed_on": "2026-12-06",
+          "fields": [
+            "credible_set_id",
+            "credible_set_size",
+            "credible_set_purity"
+          ],
+          "scope": "Canonical field names only; statistical and source-specific interpretation unchanged. Original upstream files and saved evidence retained."
         }
       },
       "oversized_result_contract": {
@@ -759,8 +769,8 @@
       }
     },
     "source_hashes": {
-      "answer_skills/SKILL.md": "fd35621bc223aa9989e8ebcdde3da95585d4d121e318f2b704e9ca6b897dcf76",
-      "answer_skills/manifest.json": "7390924552d6f81c850edb60de99249d6bf077fa57c2cdbb0a2aacb3e14d3dba",
+      "answer_skills/SKILL.md": "e052516663ee4ac865ca8c90648fb84011cc482611340e84b9767d8c3135ebd7",
+      "answer_skills/manifest.json": "c32fd86829e95da4e685bc57880e3a6b887d6386ef22de10a87d02e4654eff4a",
       "answer_skills/providers/gpt6_sol.md": "820b41efb0d7ce74b7fe714e78ff9a4cd59a4f3d54d0f70f8b76b7b34630687e",
       "answer_skills/upstream/functional_data_interpretation_skill.json": "d5abc065f9990bcb07be5c189c84d54167195f2d72abe18adb96d99d84218b80",
       "answer_skills/upstream/general_interpretation.json": "04cbefac55095f2fa652c8ce2c0ad2ee89b09400268bdab81277eb3c32c92668",
@@ -771,7 +781,7 @@
       "answer_skills/bim/general_interpretation.json": "717738584e7ab1cfef0538c7553ef0209b609dcf84514ce12feab5885c0fb6e1",
       "answer_skills/bim/independent_results.md": "fd991531da8f2707b278ee8aa02afb89be506b9ad9f3f74262e192904351c351",
       "answer_skills/bim/oversized_results.md": "ab94b8e58e0a157cf07e350c0ec649d5417fc69369f1072d3c45795106f0393f",
-      "answer_skills/bim/schema_skill.json": "58562ab3855f796ef678e3f679ca8b49fff3948a8ae78a6e6250260beee14c88"
+      "answer_skills/bim/schema_skill.json": "655fe82f5081bd726a51fbb09ce5e312580937f2310424e5809a84c1f91090de"
     }
   },
   "interpretation": {
@@ -1316,7 +1326,7 @@
           "section": "edge_skill",
           "key": "part_of_QTL_signal"
         },
-        "text": "Interpret part_of_QTL_signal as statistical inclusion in a QTL signal/credible set for a specific tissue/context. Do not claim direct regulatory causality for a target gene without convergent evidence. Report QTL class/source when available through data_source (for example eQTL, sQTL, exonQTL, GTEx, INSPIRE), tissue_name, credible_set, pip, nominal_p, lbf, effect_allele, other_allele, slope, n_snp, purity, and data_version. One retrieved QTL relationship is one indexed variant-to-gene association, not the number of variants in the underlying credible set. Use recorded n_snp for the source credible-set size and keep that count distinct from retrieved variants and relationships; never call a set single-variant because one relationship was returned. Tissue scopes the molecular association, not the existence or specificity of the genetic variant. Call the phenotype gene expression only if expression/eQTL is explicitly recorded; an unspecified molecular QTL may concern splicing or another trait. One PIP does not establish the other credible-set probabilities or their ranking. Do not claim that other variants have comparable or higher PIPs without those measurements. A data_source label such as exon is a source annotation, not a verified molecular QTL class. Do not infer splicing, sQTL or a splicing-related phenotype from exon alone, even as a suggestion; report the recorded label and leave the molecular subtype unestablished unless an explicit phenotype/class supports it. Different full credible_set identifiers establish differently identified recorded sets, not statistically independent signals or proof that the records cannot share an underlying biological association. Do not conclude not one shared signal solely because those identifiers differ. Preserve each full credible_set identifier or provide an unambiguous display mapping; do not call a set unnamed when a nonempty full identifier is recorded. Repeated short suffixes such as credibleSet1 can belong to different full identifiers and must remain distinguishable."
+        "text": "Interpret part_of_QTL_signal as statistical inclusion in a QTL signal/credible set for a specific tissue/context. Do not claim direct regulatory causality for a target gene without convergent evidence. Report QTL class/source when available through data_source (for example eQTL, sQTL, exonQTL, GTEx, INSPIRE), tissue_name, credible_set_id, pip, nominal_p, lbf, effect_allele, other_allele, slope, credible_set_size, credible_set_purity, and data_version. One retrieved QTL relationship is one indexed variant-to-gene association, not the number of variants in the underlying credible set. Use recorded credible_set_size for the source credible-set size and keep that count distinct from retrieved variants and relationships; never call a set single-variant because one relationship was returned. Tissue scopes the molecular association, not the existence or specificity of the genetic variant. Call the phenotype gene expression only if expression/eQTL is explicitly recorded; an unspecified molecular QTL may concern splicing or another trait. One PIP does not establish the other credible-set probabilities or their ranking. Do not claim that other variants have comparable or higher PIPs without those measurements. A data_source label such as exon is a source annotation, not a verified molecular QTL class. Do not infer splicing, sQTL or a splicing-related phenotype from exon alone, even as a suggestion; report the recorded label and leave the molecular subtype unestablished unless an explicit phenotype/class supports it. Different full credible_set_id identifiers establish differently identified recorded sets, not statistically independent signals or proof that the records cannot share an underlying biological association. Do not conclude not one shared signal solely because those identifiers differ. Preserve each full credible_set_id identifier or provide an unambiguous display mapping; do not call a set unnamed when a nonempty full identifier is recorded. Repeated short suffixes such as credibleSet1 can belong to different full identifiers and must remain distinguishable. The current release schema supplies the canonical field spellings. For saved evidence from older releases, retain its recorded field names and source values without changing their meaning."
       },
       {
         "id": "composite.rna_atac.activity",

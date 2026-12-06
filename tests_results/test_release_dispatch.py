@@ -44,3 +44,30 @@ def test_historical_confirmation_cannot_query_retired_release():
     asyncio.run(module.ReleaseDispatch(forbidden,forbidden,legacy)(
         {'type':'http','method':'POST','path':'/agent/v2/plans/plan-qwen-old/confirm'},receive,send))
     assert sent[0]['status']==409
+
+
+def test_multiple_prior_releases_keep_their_own_read_routes():
+    selected=[]
+    def app(name):
+        async def endpoint(scope,receive,send):selected.append(name)
+        return endpoint
+    current=app('December')
+    old=SimpleNamespace(runs={'run1104':{'plan_id':'plan1104'}},requests={})
+    earlier=SimpleNamespace(runs={'run1024':{'plan_id':'plan1024'}},requests={})
+    selected_app=module.ReleaseDispatch(app('1104'),current,old,current_release='PanKgraph_202612_symposium')
+    dispatch=module.ReleaseDispatch(app('1024'),selected_app,earlier,current_release='PanKgraph_202612_symposium')
+    async def receive():return {'type':'http.request','body':b'','more_body':False}
+    for path in ('/results/run1024:final','/results/run1104:final','/results/runDecember:final'):
+        asyncio.run(dispatch({'type':'http','method':'GET','path':path},receive,None))
+    assert selected==['1024','1104','December']
+
+
+def test_state_directories_are_release_bound_and_cannot_escape(tmp_path):
+    import pytest
+    old=module.release_directory(tmp_path,{'release_id':'PanKgraph_1104'})
+    new=module.release_directory(tmp_path,{'release_id':'PanKgraph_202612_symposium'})
+    assert old != new and old.parent == new.parent == tmp_path
+    assert old.name == 'workflow-state-1104'
+    for name in ('../live-state','/db/other','child/nested'):
+        with pytest.raises(ValueError):
+            module.release_directory(tmp_path,{'release_id':'PanKgraph_202612_symposium','workflow_state_directory':name})

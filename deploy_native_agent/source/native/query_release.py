@@ -1,4 +1,4 @@
-"""Opt-in 1104 retrieval with the site's retained formatter and presentation."""
+"""Release-bound retrieval, with saved runs retained under their original release."""
 import asyncio
 import json
 from pathlib import Path
@@ -8,7 +8,7 @@ from pankagent_query.transport import IntegratedTransport
 from simple_agent.workflow import Workflow, router
 from simple_agent.features import literature, presentation
 from simple_agent.openai_formatter import format_final
-from release_dispatch import ReleaseDispatch
+from release_dispatch import ReleaseDispatch, release_directory
 
 
 def install(app, legacy, root, config_path):
@@ -23,7 +23,7 @@ def install(app, legacy, root, config_path):
         client = HaikuClient(config['model'])
     elif config.get('model_provider', 'local') == 'local':
         native_client.BASE, native_client.MODEL = config['model_url'], config['model']
-        client = native_client.Client(root/'calls-1104', Path(config['model_token_file']).read_text().strip())
+        client = native_client.Client(root/('calls-'+config['release_id']), Path(config['model_token_file']).read_text().strip())
     else:
         raise ValueError('Unsupported query model provider')
     transport = IntegratedTransport(config, Path(config['query_token_file']).read_text().strip(), client)
@@ -33,7 +33,8 @@ def install(app, legacy, root, config_path):
         return await core.Agent(pack, transport, model=config['model'], max_turns=config.get('agent_max_model_calls', 48)).run(question, history, on_progress, **kwargs)
     async def render(question, result, on_delta=None):
         return await format_final(question, result, config['release_id'], on_delta)
-    workflow = Workflow(runner, root/'workflow-state-1104', render,
+    state_directory = release_directory(root, config)
+    workflow = Workflow(runner, state_directory, render,
                         literature=literature, presentation=presentation, graph_release=config['release_id'])
     workflow.context_identity = core.context_identity(pack)
     current = FastAPI()
@@ -57,6 +58,21 @@ def install(app, legacy, root, config_path):
                 for task in tasks: task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
     app.router.lifespan_context = lifespan
-    app.add_middleware(ReleaseDispatch, current=current, legacy_workflow=legacy)
+    selected = current
+    retained_ids = {config['release_id']}
+    async def retired_runner(*args, **kwargs):
+        raise RuntimeError('Saved plans from a prior graph release cannot run new queries')
+    for retained in config.get('retained_releases', []):
+        if retained['release_id'] in retained_ids:
+            raise ValueError('Duplicate retained release')
+        retained_ids.add(retained['release_id'])
+        directory = release_directory(root, retained)
+        if directory == state_directory or not directory.is_dir():
+            raise ValueError('Retained state must exist separately from the new release')
+        archive = Workflow(retired_runner, directory, graph_release=retained['release_id'])
+        historical = FastAPI()
+        historical.include_router(router(archive))
+        selected = ReleaseDispatch(historical, selected, archive, current_release=config['release_id'])
+    app.add_middleware(ReleaseDispatch, current=selected, legacy_workflow=legacy, current_release=config['release_id'])
     app.state.current_workflow = workflow
     return app

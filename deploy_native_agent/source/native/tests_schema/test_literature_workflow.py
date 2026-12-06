@@ -20,11 +20,11 @@ class LiteratureWorkflowTests(unittest.IsolatedAsyncioTestCase):
             token = root / 'token'
             token.write_text('offline-test')
             config = root / 'config.json'
-            config.write_text(json.dumps(dict(schema_path='offline', release_id='offline',
+            config.write_text(json.dumps(dict(schema_path='offline', release_id='PanKgraph_1104',
                 model_url='http://unused', model='offline', model_token_file=str(token),
                 query_token_file=str(token))))
             app = FastAPI()
-            pack = SimpleNamespace(data={'release': 'offline', 'semantics_version': 'schema-semantics-v1'}, sha256='offline')
+            pack = SimpleNamespace(data={'release': 'PanKgraph_1104', 'semantics_version': 'schema-semantics-v1'}, sha256='offline')
             with patch.object(query_release.core, 'SchemaPack', return_value=pack), \
                  patch.object(query_release.core, 'context_identity', return_value={}), \
                  patch.object(query_release.native_client, 'Client'), \
