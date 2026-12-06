@@ -81,5 +81,9 @@ def install(app, legacy, root, config_path):
         historical.include_router(router(archive))
         selected = ReleaseDispatch(historical, selected, archive, current_release=config['release_id'])
     app.add_middleware(ReleaseDispatch, current=selected, legacy_workflow=legacy, current_release=config['release_id'])
+    if config.get('saved_evidence_access_policy'):
+        from saved_access import SavedEvidenceAccess
+        app.add_middleware(SavedEvidenceAccess, workflows=([legacy] if legacy is not None else [])+workflows,
+                           policy=config['saved_evidence_access_policy'])
     app.state.current_workflow = workflow
     return app
