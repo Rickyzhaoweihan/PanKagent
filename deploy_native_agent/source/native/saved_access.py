@@ -11,6 +11,8 @@ def contains_restricted_record(value, policy):
             labels=value.get('labels',value.get('~labels',[]))
             if isinstance(labels,str):labels=labels.split(';')
             identity=props.get('id',value.get('id',value.get('~id','')))
+            # Schema/planning label inventories are not saved sample records.
+            if isinstance(identity,str) and identity and set(labels or []) & set(policy.get('removed_node_labels',[])):return True
             matches=bool(set(labels or []) & set(policy['node_labels'])) or (
                 isinstance(identity,str) and any(identity.startswith(p) for p in policy['id_prefixes']))
             if matches and set(props) & set(policy['restricted_fields']):return True

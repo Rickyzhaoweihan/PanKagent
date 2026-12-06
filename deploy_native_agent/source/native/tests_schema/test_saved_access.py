@@ -47,6 +47,12 @@ class SavedAccessTests(unittest.IsolatedAsyncioTestCase):
             forwarded,sent,raw=await self.exercise(path,body)
             self.assertEqual(forwarded,[raw]);self.assertFalse(sent)
 
+    def test_removed_samples_are_private_even_without_a_donor_record(self):
+        policy={**POLICY,'removed_node_labels':['Sample_node','sample']}
+        self.assertTrue(contains_restricted_record({'~id':'sample-fixture','~labels':['Sample_node'], '~properties':{'data_modality':'scRNA-seq'}},policy))
+        self.assertFalse(contains_restricted_record({'labels':['Gene'],'properties':{'id':'gene'}},policy))
+        self.assertFalse(contains_restricted_record({'labels':['Sample_node'],'relations':['HAS_SAMPLE']},policy))
+
     def test_public_donor_fields_and_unrelated_entities_do_not_trigger_policy(self):
         self.assertFalse(contains_restricted_record({'labels':['donor'],'properties':{'id':'HPAP-fixture','sex':'Female','age':30}},POLICY))
         self.assertFalse(contains_restricted_record({'labels':['Gene'],'properties':{'id':'gene','race':'a recorded unrelated field'}},POLICY))
