@@ -55,4 +55,32 @@ class DecemberGatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(explorer._paged.call_args.args[2]['signal_id'],record['gwas_credible_set_id'])
 
 
+    async def test_paired_rows_require_edge_role_canonical_id_and_native_source_id(self):
+        paired=importlib.import_module('december_gateway.coloc_paired')
+        record=coloc.record_from_row(row(),'PanKgraph_202612_symposium')
+        for role in ('qtl','gwas'):
+            owner=record['gene_id' if role=='qtl' else 'disease_id']
+            canonical=record[role+'_credible_set_id']
+            native=record['qtl_signal_id'] if role=='qtl' else query._gwas_credible_set(record['gwas_signal_id'])
+            info={'source_set':native,'object_id':owner,'n_members':1,'description':'fixture',
+                  'data_source_url':'https://data.pankbase.org/','completeness':'complete'}
+            value={'state':'available','release_id':'PanKgraph_202612_symposium','object_id':'coloc-edge',
+                   'snapshot_id':'association-v4','has_more':False,'credible_sets':{canonical:info},
+                   'records':[{'signal_role':role,'snapshot_id':'association-v4','object_id':owner,
+                       'credible_set_id':canonical,'variant_id':'rs1','beta':0.2}]}
+            page=AsyncMock(return_value=value)
+            rows,source,_=await paired.read_members(page,'PanKgraph_202612_symposium',record,
+                {'id':'coloc-edge','snapshot_id':'association-v4'},role,100)
+            self.assertEqual(len(rows),1);self.assertTrue(source['coverage']['complete'])
+            info['source_set']='wrong-native-source'
+            with self.assertRaisesRegex(ValueError,'Mismatched credible set'):
+                await paired.read_members(page,'PanKgraph_202612_symposium',record,
+                    {'id':'coloc-edge','snapshot_id':'association-v4'},role,100)
+            info['source_set']=native
+            value['object_id']='another-edge'
+            with self.assertRaisesRegex(ValueError,'Mismatched paired evidence'):
+                await paired.read_members(page,'PanKgraph_202612_symposium',record,
+                    {'id':'coloc-edge','snapshot_id':'association-v4'},role,100)
+
+
 if __name__=='__main__':unittest.main()
