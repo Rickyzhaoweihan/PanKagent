@@ -37,6 +37,25 @@ COLOC_QTL_CONTEXT = {
     "t1d_sQTL-gtex_coloc": ("splicing; GTEx", "UBERON_0001264"),
     "t1d_exonQTL-inspire_coloc": ("exon; INSPIRE", "UBERON_0000006"),
 }
+# Canonical namespaces verified against all 46 explicit SQL role mappings for
+# the 23 PanKbase coloc records. Source signal IDs remain unchanged in evidence.
+COLOC_SET_NAMESPACES = {
+    "t1d_eQTL-inspire_coloc": "PanKbase:eqtl_islet:",
+    "t1d_eQTL-gtex_coloc": "PanKbase:eqtl_pancreas:",
+    "t1d_sQTL-gtex_coloc": "PanKbase:sqtl_pancreas:",
+    "t1d_exonQTL-inspire_coloc": "PanKbase:exonqtl_islet:",
+}
+
+
+def canonical_coloc_sets(dataset, qtl_signal, gwas_signal):
+    if dataset not in COLOC_SET_NAMESPACES:
+        raise ValueError("unregistered_coloc_source")
+    gwas = _gwas_credible_set(gwas_signal)
+    if not isinstance(qtl_signal, str) or not qtl_signal or not gwas:
+        raise ValueError("invalid_coloc_source_identity")
+    return COLOC_SET_NAMESPACES[dataset] + qtl_signal, "PanKbase:gwas:" + gwas
+
+
 LEAD_SCOPE_NOTE = ("The graph shows the selected credible-set lead variant. Statistics for the searched "
                    "variant require the linked fine-mapping table; lead-edge statistics do not describe the searched nonlead variant.")
 
@@ -80,7 +99,7 @@ def compile_template(template_id, supplied):
             params["graph_variant_id"] = params.get("lead_variant_id", params["variant_id"])
             where.append("v.id=$graph_variant_id")
         if "credible_set_id" in params:
-            where.append("r.credible_set=$credible_set_id")
+            where.append("r.credible_set_id=$credible_set_id")
         if "data_source" in params:
             where.append("r.data_source=$data_source")
         query += " WHERE " + " AND ".join(where) + " RETURN v,r,g"
@@ -164,9 +183,13 @@ def _coloc_signals(step, params):
             issues.append("coloc_source_mismatch")
             continue
         signal = {"qtl_signal_id": qtl_signal, "gwas_signal_id": props["gwas_signal_id"],
-                  "gwas_credible_set_id": gwas_signal, "coloc_dataset": props["coloc_dataset"],
+                  "gwas_credible_set_id": gwas_signal, "qtl_credible_set_id": qtl_signal, "coloc_dataset": props["coloc_dataset"],
                   "coloc_data_source": source, "qtl_leads": qtl_leads, "gwas_leads": gwas_leads,
                   "qtl_data_source": context[0], "qtl_tissue_id": context[1]}
+        if (source, props.get("data_version")) == ("PanKbase", "1.0"):
+            signal['qtl_credible_set_id'], signal['gwas_credible_set_id'] = canonical_coloc_sets(
+                props['coloc_dataset'], qtl_signal, props['gwas_signal_id'])
+            signal['qtl_data_source'] = 'PanKbase'
         key = json.dumps(signal, sort_keys=True)
         if key in seen:
             continue
@@ -187,7 +210,7 @@ def compile_coloc_expansion(params, signals, branch):
     prefix = "UNWIND $signals AS signal "
     if branch == "qtl":
         query = (prefix + "MATCH (v:sequence_variant)-[r:PART_OF_QTL_SIGNAL]->(g:Gene {id:$gene_id}) "
-                 "WHERE v.id IN signal.qtl_leads AND r.credible_set=signal.qtl_signal_id "
+                 "WHERE v.id IN signal.qtl_leads AND r.credible_set_id=signal.qtl_credible_set_id "
                  "AND r.data_source=signal.qtl_data_source AND r.tissue_id=signal.qtl_tissue_id "
                  "RETURN v,r,g AS target")
     elif branch == "gwas":
@@ -350,7 +373,7 @@ class QueryService:
                 raise ValueError("unknown_template")
             query, params = compile_template(template_id, supplied)
             if template_id.startswith("qtl_"):
-                query = query.rsplit(" RETURN ", 1)[0] + " RETURN v.id AS snp,g.id AS gene,g.name AS gene_name,properties(r) AS properties ORDER BY r.pip DESC,r.credible_set,v.id LIMIT 201"
+                query = query.rsplit(" RETURN ", 1)[0] + " RETURN v.id AS snp,g.id AS gene,g.name AS gene_name,properties(r) AS properties ORDER BY r.pip DESC,r.credible_set_id,v.id LIMIT 201"
             elif template_id == "gwas_by_variant":
                 query = query.rsplit(" RETURN ", 1)[0] + " RETURN v.id AS snp,d.id AS disease,d.name AS disease_name,properties(r) AS properties ORDER BY r.pip DESC,r.credible_set_id,v.id LIMIT 201"
             else:

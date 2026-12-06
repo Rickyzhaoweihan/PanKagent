@@ -19,7 +19,7 @@ import time
 from urllib.parse import urlencode, urlsplit
 
 from .projection import project_evidence
-from .query import COLOC_QTL_CONTEXT, _gwas_credible_set
+from .query import COLOC_QTL_CONTEXT, _gwas_credible_set, canonical_coloc_sets
 from .resource_registry import SOURCES, source_for
 from .resources import ResourceError, parse_association_tsv
 
@@ -39,7 +39,7 @@ CATALOG_COUNT = CATALOG_MATCH + "RETURN count(r) AS total"
 GWAS_MATCH = ("MATCH (v:sequence_variant)-[r:PART_OF_GWAS_SIGNAL]->(d:disease {id:$disease_id}) "
     "WHERE r.credible_set_id=$signal_id AND r.data_source=$data_source ")
 QTL_MATCH = ("MATCH (v:sequence_variant)-[r:PART_OF_QTL_SIGNAL]->(g:Gene {id:$gene_id}) "
-    "WHERE r.credible_set=$signal_id AND r.data_source=$data_source AND r.tissue_id=$tissue_id ")
+    "WHERE r.credible_set_id=$signal_id AND r.data_source=$data_source AND r.tissue_id=$tissue_id ")
 MEMBER_RETURN = ("RETURN v.id AS variant_id,v.chr AS chromosome,v.start_loc AS start,"
     "v.end_loc AS end,v.genome_assembly AS assembly,v.ref AS ref,v.alt AS alt,"
     "properties(v)['coordinate_system'] AS coordinate_system,"
@@ -53,7 +53,7 @@ QTL_LABELS = {
 }
 # This is a source-specific mapping in the verified imported release, not an
 # inference from gene proximity or from the source's display name.
-GWAS_SOURCE = {("HIRN_T1D_QTL_GWAS", "v1.0"): "GWAS_finemapping_V1"}
+GWAS_SOURCE = {("HIRN_T1D_QTL_GWAS", "v1.0"): "GWAS_finemapping_V1", ("PanKbase", "1.0"): "PanKbase"}
 
 
 class ColocUnavailable(RuntimeError):
@@ -149,10 +149,13 @@ def record_from_row(row, graph_version):
     elif abs(sum(posteriors.values()) - 1) > 1e-4:
         notices.append("The recorded posterior probabilities do not sum to one; values have not been renormalized.")
     tissue, qtl_type = QTL_LABELS.get(props["coloc_dataset"], (None, None))
+    qtl_set, gwas_set = props['qtl_signal_id'], _gwas_credible_set(props['gwas_signal_id'])
+    if (props['data_source'], props['data_version']) == ('PanKbase', '1.0'):
+        qtl_set, gwas_set = canonical_coloc_sets(props['coloc_dataset'], props['qtl_signal_id'], props['gwas_signal_id'])
     return {"id": rid, "gene_id": gene, "gene_name": _text(row.get("gene_name")) or gene,
         "disease_id": disease, "disease_name": _text(row.get("disease_name")) or disease,
         "qtl_signal_id": props["qtl_signal_id"], "gwas_signal_id": props["gwas_signal_id"],
-        "gwas_credible_set_id": _gwas_credible_set(props["gwas_signal_id"]),
+        "gwas_credible_set_id": gwas_set, "qtl_credible_set_id": qtl_set,
         "dataset": props["coloc_dataset"], "tissue": tissue, "qtl_type": qtl_type,
         "data_source": props["data_source"], "data_version": props["data_version"],
         "nsnp": _integer(props.get("nsnp")), "posteriors": posteriors,
@@ -327,8 +330,8 @@ class ColocExplorer:
         source = GWAS_SOURCE.get((record["data_source"], record["data_version"]))
         if role == "qtl" and context and source:
             match = QTL_MATCH
-            params = {"gene_id": record["gene_id"], "signal_id": record["qtl_signal_id"],
-                "data_source": context[0], "tissue_id": context[1]}
+            params = {"gene_id": record["gene_id"], "signal_id": record["qtl_credible_set_id"],
+                "data_source": "PanKbase" if source == "PanKbase" else context[0], "tissue_id": context[1]}
         elif role == "gwas" and source and record.get("gwas_credible_set_id"):
             match = GWAS_MATCH
             params = {"disease_id": record["disease_id"], "signal_id": record["gwas_credible_set_id"], "data_source": source}
@@ -505,7 +508,7 @@ class ColocExplorer:
             sources.append(kg_source)
             if raw_source is not None:
                 sources.append(raw_source)
-            expected_sizes = {_integer(row.get("properties", {}).get("n_snp" if role == "qtl" else "credible_set_size")) for row in kg_rows}
+            expected_sizes = {_integer(row.get("properties", {}).get("credible_set_size")) for row in kg_rows}
             expected_sizes.discard(None)
             declared_size = next(iter(expected_sizes)) if len(expected_sizes) == 1 else None
             size_conflict = len(expected_sizes) > 1 or declared_size == 0

@@ -28,7 +28,7 @@ class ReleaseQueryAdapter:
         response=await self.http.post(self.url+'/api/kg/v1/cypher',headers={'Authorization':'Bearer '+self.token},json={
             'release_id':self.release,'cypher':query,'parameters':parameters or {},'detail':'none',
             'row_limit':max(1,min(1000,row_limit)),'object_limit':0})
-        if response.status_code >= 400: raise GraphValidationError('Current-release query rejected; inspect the 1104 schema')
+        if response.status_code >= 400: raise GraphValidationError('Current-release query rejected; inspect the configured release schema')
         value=response.json()
         if value.get('release_id')!=self.release: raise GraphValidationError('Query release mismatch')
         return value
