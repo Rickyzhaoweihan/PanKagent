@@ -46,6 +46,7 @@ def install(app, legacy, root, config_path):
                 'formatter':'gpt-6.1-sol','two_loops':True,'schema_pack_sha256':pack.sha256,
                 'prompt_version':core.PROMPT_VERSION,'semantics_version':pack.data.get('semantics_version'),
                 'literature_sources':['hirn','glkb']}
+    workflows = [workflow]
     previous = app.router.lifespan_context
     @asynccontextmanager
     async def lifespan(parent):
@@ -54,12 +55,13 @@ def install(app, legacy, root, config_path):
             await transport.initialize()
             try: yield
             finally:
-                tasks = list(workflow.tasks.values()) + list(workflow.clocks.values()) + list(workflow.presentations.values())
+                tasks = [task for saved in workflows for tasks in (saved.tasks, saved.clocks, saved.presentations) for task in tasks.values()]
                 for task in tasks: task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
     app.router.lifespan_context = lifespan
     selected = current
     retained_ids = {config['release_id']}
+    state_directories = {state_directory.resolve()}
     async def retired_runner(*args, **kwargs):
         raise RuntimeError('Saved plans from a prior graph release cannot run new queries')
     for retained in config.get('retained_releases', []):
@@ -67,9 +69,14 @@ def install(app, legacy, root, config_path):
             raise ValueError('Duplicate retained release')
         retained_ids.add(retained['release_id'])
         directory = release_directory(root, retained)
-        if directory == state_directory or not directory.is_dir():
+        if directory.resolve() in state_directories or not directory.is_dir() or directory.resolve().parent != Path(root).resolve():
             raise ValueError('Retained state must exist separately from the new release')
-        archive = Workflow(retired_runner, directory, graph_release=retained['release_id'])
+        state_directories.add(directory.resolve())
+        async def retained_render(question, result, on_delta=None, saved_release=retained['release_id']):
+            return await format_final(question, result, saved_release, on_delta)
+        archive = Workflow(retired_runner, directory, retained_render, literature=literature,
+                           presentation=presentation, graph_release=retained['release_id'])
+        workflows.append(archive)
         historical = FastAPI()
         historical.include_router(router(archive))
         selected = ReleaseDispatch(historical, selected, archive, current_release=config['release_id'])
