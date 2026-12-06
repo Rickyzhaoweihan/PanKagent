@@ -38,9 +38,9 @@ CATALOG_QUERY = (CATALOG_MATCH + "RETURN g.id AS gene_id,g.name AS gene_name,"
     "ORDER BY g.id,r.qtl_signal_id,r.gwas_signal_id,r.coloc_dataset,r.data_source,r.data_version "
     "SKIP $offset LIMIT $page_size")
 CATALOG_COUNT = CATALOG_MATCH + "RETURN count(r) AS total"
-GWAS_MATCH = ("MATCH (v:sequence_variant)-[r:PART_OF_GWAS_SIGNAL]->(d:disease {id:$disease_id}) "
+GWAS_MATCH = ("MATCH (v:variants)-[r:PART_OF_GWAS_SIGNAL]->(d:disease {id:$disease_id}) "
     "WHERE r.credible_set_id=$signal_id AND r.data_source=$data_source ")
-QTL_MATCH = ("MATCH (v:sequence_variant)-[r:PART_OF_QTL_SIGNAL]->(g:Gene {id:$gene_id}) "
+QTL_MATCH = ("MATCH (v:variants)-[r:PART_OF_QTL_SIGNAL]->(g:Gene {id:$gene_id}) "
     "WHERE r.credible_set_id=$signal_id AND r.data_source=$data_source AND r.tissue_id=$tissue_id ")
 MEMBER_RETURN = ("RETURN v.id AS variant_id,v.chr AS chromosome,v.start_loc AS start,"
     "v.end_loc AS end,v.genome_assembly AS assembly,v.ref AS ref,v.alt AS alt,"

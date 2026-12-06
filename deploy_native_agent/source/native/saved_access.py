@@ -6,7 +6,7 @@ from starlette.responses import JSONResponse
 
 def contains_restricted_record(value, policy):
     if isinstance(value, dict):
-        props=value.get('properties',value.get('evidence_properties',value))
+        props=value.get('properties',value.get('~properties',value.get('evidence_properties',value)))
         if isinstance(props,dict):
             labels=value.get('labels',value.get('~labels',[]))
             if isinstance(labels,str):labels=labels.split(';')

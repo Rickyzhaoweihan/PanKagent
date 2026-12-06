@@ -3,6 +3,8 @@ import importlib
 import importlib.util
 from pathlib import Path
 import sys
+import json
+import tempfile
 import unittest
 from unittest.mock import AsyncMock
 
@@ -54,6 +56,45 @@ class DecemberGatewayTests(unittest.IsolatedAsyncioTestCase):
         await explorer._members(record,'gwas')
         self.assertEqual(explorer._paged.call_args.args[2]['signal_id'],record['gwas_credible_set_id'])
 
+
+    async def test_saved_results_block_every_route_before_dispatch_and_keep_public_reads(self):
+        guard=importlib.import_module('december_gateway.saved_access').SavedResultAccess
+        policy={'version':'results-saved-access-v1','release_id':'PanKgraph_202612_symposium',
+            'input_manifest_sha256':'a'*64,'restricted_identities':['private-result','private-run','private-asset']}
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'policy.json';path.write_text(json.dumps(policy))
+            with self.assertRaises(AssertionError):guard(None,path,'wrong-release')
+            for route,body,denied in [('/api/results/private-result',{},True),
+                    ('/pankgraph-vnext/api/results/private-run:final',{},True),
+                    ('/api/resources/private-asset',{},True),
+                    ('/api/results',{'run_id':'private-run'},True),
+                    ('/api/results/public-result',{},False),
+                    ('/api/results',{'question':'new public query'},False)]:
+                forwarded=[];sent=[];raw=json.dumps(body).encode()
+                async def downstream(scope,receive,send):forwarded.append((await receive())['body'])
+                async def receive():return {'type':'http.request','body':raw,'more_body':False}
+                async def send(message):sent.append(message)
+                await guard(downstream,path,policy['release_id'])({'type':'http','path':route},receive,send)
+                if denied:
+                    self.assertFalse(forwarded);self.assertEqual(sent[0]['status'],403)
+                    self.assertNotIn(b'private-result',sent[1]['body'])
+                else:self.assertEqual(forwarded,[raw]);self.assertFalse(sent)
+
+    def test_canonical_set_maps_only_to_its_registered_native_artifact(self):
+        resources=importlib.import_module('december_gateway.resources')
+        for namespace, expected in {'eqtl_pancreas':'gtex_eqtl','eqtl_islet':'inspire_eqtl',
+                'sqtl_pancreas':'gtex_sqtl','exonqtl_islet':'inspire_exonqtl','gwas':'t1d_gwas'}.items():
+            props={'data_source':'PanKbase','data_version':'1.0',
+                   'credible_set_id':'PanKbase:'+namespace+':native:with_colon__credibleSet1'}
+            source,native=resources.source_record(props)
+            self.assertEqual(source.id,expected)
+            self.assertEqual(native,'native:with_colon__credibleSet1')
+            self.assertTrue(props['credible_set_id'].startswith('PanKbase:'))
+            props['data_version']='unverified'
+            self.assertIsNone(resources.source_record(props)[0])
+        with self.assertRaises(ValueError):
+            resources.source_record({'data_source':'PanKbase','data_version':'1.0',
+                'credible_set_id':'PanKbase:eqtl_islet:../wrong'})
 
     async def test_paired_rows_require_edge_role_canonical_id_and_native_source_id(self):
         paired=importlib.import_module('december_gateway.coloc_paired')

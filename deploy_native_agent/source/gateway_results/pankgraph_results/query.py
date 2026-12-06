@@ -91,7 +91,7 @@ def parameters_for(template_id, supplied):
 def compile_template(template_id, supplied):
     params = parameters_for(template_id, supplied)
     if template_id.startswith("qtl_"):
-        query = "MATCH (v:sequence_variant)-[r:PART_OF_QTL_SIGNAL]->(g:Gene)"
+        query = "MATCH (v:variants)-[r:PART_OF_QTL_SIGNAL]->(g:Gene)"
         where = []
         if "gene_id" in params:
             where.append("g.id=$gene_id")
@@ -105,7 +105,7 @@ def compile_template(template_id, supplied):
         query += " WHERE " + " AND ".join(where) + " RETURN v,r,g"
     elif template_id == "gwas_by_variant":
         params["graph_variant_id"] = params.get("lead_variant_id", params["variant_id"])
-        query = "MATCH (v:sequence_variant {id:$graph_variant_id})-[r:PART_OF_GWAS_SIGNAL]->(d:disease {id:$disease_id})"
+        query = "MATCH (v:variants {id:$graph_variant_id})-[r:PART_OF_GWAS_SIGNAL]->(d:disease {id:$disease_id})"
         where = []
         if "credible_set_id" in params:
             where.append("r.credible_set_id=$credible_set_id")
@@ -209,12 +209,12 @@ def compile_coloc_expansion(params, signals, branch):
     """
     prefix = "UNWIND $signals AS signal "
     if branch == "qtl":
-        query = (prefix + "MATCH (v:sequence_variant)-[r:PART_OF_QTL_SIGNAL]->(g:Gene {id:$gene_id}) "
+        query = (prefix + "MATCH (v:variants)-[r:PART_OF_QTL_SIGNAL]->(g:Gene {id:$gene_id}) "
                  "WHERE v.id IN signal.qtl_leads AND r.credible_set_id=signal.qtl_credible_set_id "
                  "AND r.data_source=signal.qtl_data_source AND r.tissue_id=signal.qtl_tissue_id "
                  "RETURN v,r,g AS target")
     elif branch == "gwas":
-        query = (prefix + "MATCH (v:sequence_variant)-[r:PART_OF_GWAS_SIGNAL]->(d:disease {id:$disease_id}) "
+        query = (prefix + "MATCH (v:variants)-[r:PART_OF_GWAS_SIGNAL]->(d:disease {id:$disease_id}) "
                  "WHERE v.id IN signal.gwas_leads AND r.credible_set_id=signal.gwas_credible_set_id "
                  "RETURN v,r,d AS target")
     else:
@@ -266,7 +266,8 @@ class QueryService:
         """Internal validated-Cypher boundary; not an HTTP arbitrary-query API."""
         async with self._semaphore:
             await self.graph._ensure_identity()
-            errors = validate_cypher(query, {"complete": False, "constraints": []}, parameters)
+            errors = validate_cypher(query, {"complete": False, "constraints": [],
+                "graph_version": self.settings.graph_version}, parameters)
             if errors:
                 raise GraphValidationError(";".join(errors))
             timeout = self.settings.graph_timeout + 1

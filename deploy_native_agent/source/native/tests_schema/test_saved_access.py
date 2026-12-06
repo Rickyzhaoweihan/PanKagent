@@ -51,6 +51,7 @@ class SavedAccessTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(contains_restricted_record({'labels':['donor'],'properties':{'id':'HPAP-fixture','sex':'Female','age':30}},POLICY))
         self.assertFalse(contains_restricted_record({'labels':['Gene'],'properties':{'id':'gene','race':'a recorded unrelated field'}},POLICY))
         self.assertTrue(contains_restricted_record({'id':'HPAP-fixture','bmi':None},POLICY))
+        self.assertTrue(contains_restricted_record({'~id':'HPAP-fixture','~labels':['donor'], '~properties':{'bmi':None}},POLICY))
         self.assertTrue(contains_restricted_record({'labels':'donor;Metadata','properties':{'id':'x','race':'recorded'}},POLICY))
 
 if __name__=='__main__':unittest.main()

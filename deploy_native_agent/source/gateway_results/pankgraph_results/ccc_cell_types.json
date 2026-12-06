@@ -1,0 +1,173 @@
+{
+  "release_id": "PanKgraph_1104",
+  "cells": {
+    "CL_0000171": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0000171"
+      },
+      "source_label": "Alpha",
+      "label": "alpha cell",
+      "ontology_fields": {
+        "name": "alpha cell",
+        "description": "Alpha cell synonyms explicitly include \"pancreatic alpha cell\".",
+        "category": "cell_type"
+      }
+    },
+    "CL_0000169": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0000169"
+      },
+      "source_label": "Beta",
+      "label": "beta cell",
+      "ontology_fields": {
+        "name": "beta cell",
+        "description": "Canonical CL label is \":TYPE B pancreatic cell\".",
+        "category": "cell_type"
+      }
+    },
+    "CL_0002064": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0002064"
+      },
+      "source_label": "Acinar",
+      "label": "pancreatic acinar cell",
+      "ontology_fields": {
+        "name": "pancreatic acinar cell",
+        "description": "Maps dataset cell type Acinar to the canonical CL term.",
+        "category": "cell_type"
+      }
+    },
+    "CL_0000173": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0000173"
+      },
+      "source_label": "Delta",
+      "label": "delta cell",
+      "ontology_fields": {
+        "name": "delta cell",
+        "description": "Maps dataset cell type Delta to the canonical CL term.",
+        "category": "cell_type"
+      }
+    },
+    "CL_0002079": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0002079"
+      },
+      "source_label": "Ductal",
+      "label": "ductal cell",
+      "ontology_fields": {
+        "name": "ductal cell",
+        "description": "Maps dataset cell type Ductal to the canonical CL term.",
+        "category": "cell_type"
+      }
+    },
+    "CL_0000115": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0000115"
+      },
+      "source_label": "Endothelial",
+      "label": "endothelial cell",
+      "ontology_fields": {
+        "name": "endothelial cell",
+        "description": "Generic endothelial cell class added to cover legacy references.",
+        "category": "cell_type"
+      }
+    },
+    "CL_0000738": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0000738"
+      },
+      "source_label": "Immune",
+      "label": "leukocyte (immune cell)",
+      "ontology_fields": {
+        "name": "leukocyte (immune cell)",
+        "description": "CL_0000738 has synonyms \"immune cell / white blood cell\". Use as broad immune lineage anchor.",
+        "category": "cell_type"
+      }
+    },
+    "CL_0000171_active": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0000171_active"
+      },
+      "source_label": "Cycling Alpha",
+      "label": "pancreatic A cell (alpha cell) active state",
+      "ontology_fields": {
+        "name": "pancreatic A cell (alpha cell) active state",
+        "description": "Dataset-local modified cell type for CyclingAlpha using base type CL_0000171.",
+        "category": "cell_type"
+      }
+    },
+    "CL_0002275_CL_0005019": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0002275_CL_0005019"
+      },
+      "source_label": "Gamma + Epsilon",
+      "label": "pancreatic PP cell + pancreatic epsilon cell",
+      "ontology_fields": {
+        "name": "pancreatic PP cell + pancreatic epsilon cell",
+        "description": "Dataset-local composite node representing the combined Gamma+Epsilon label.",
+        "category": "cell_type"
+      }
+    },
+    "CL_0002410_active": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0002410_active"
+      },
+      "source_label": "Active Stellate",
+      "label": "pancreatic stellate cell active state",
+      "ontology_fields": {
+        "name": "pancreatic stellate cell active state",
+        "description": "Dataset-local modified cell type for ActiveStellate using base type CL_0002410.",
+        "category": "cell_type"
+      }
+    },
+    "CL_0002410_quiescent": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0002410_quiescent"
+      },
+      "source_label": "Quiescent Stellate",
+      "label": "pancreatic stellate cell quiescent state",
+      "ontology_fields": {
+        "name": "pancreatic stellate cell quiescent state",
+        "description": "Dataset-local modified cell type for QuiescentStellate using base type CL_0002410.",
+        "category": "cell_type"
+      }
+    },
+    "CL_0002079_MUC5B": {
+      "ref": {
+        "kind": "node",
+        "type_id": "Cell",
+        "id": "CL_0002079_MUC5B"
+      },
+      "source_label": "MUC5B+ Ductal",
+      "label": "pancreatic ductal cell MUC5B+",
+      "ontology_fields": {
+        "name": "pancreatic ductal cell MUC5B+",
+        "description": "Dataset-local modified cell type for MUC5B+Ductal using base type CL_0002079.",
+        "category": "cell_type"
+      }
+    }
+  }
+}

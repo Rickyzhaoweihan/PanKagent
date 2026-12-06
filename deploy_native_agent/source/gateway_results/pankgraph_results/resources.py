@@ -28,6 +28,26 @@ from .plots import PLOT_VERSION, render_regional_plot
 from .resource_registry import REGISTRY_VERSION, SOURCES, TSV_COLUMNS, registry_snapshot, source_for
 
 
+def source_record(properties, registry=SOURCES):
+    """Resolve the registered native artifact key without changing graph IDs."""
+    credible = properties.get("credible_set_id") or properties.get("credible_set") or properties.get("credibleset")
+    if properties.get("data_source") == "PanKbase":
+        if properties.get("data_version") != "1.0" or not isinstance(credible, str):
+            return None, credible
+        namespaces = {"eqtl_pancreas": "gtex_eqtl", "eqtl_islet": "inspire_eqtl",
+                      "sqtl_pancreas": "gtex_sqtl", "exonqtl_islet": "inspire_exonqtl",
+                      "gwas": "t1d_gwas"}
+        prefix, separator, native = credible.partition(":")
+        namespace, separator2, native = native.partition(":")
+        if prefix != "PanKbase" or not separator or not separator2 or namespace not in namespaces:
+            return None, credible
+        source = source_for(namespaces[namespace], registry)
+        if source is not None:
+            source.object_key(native)  # Same bounded filename validation as downloads.
+        return source, native
+    return source_for(properties.get("data_source", ""), registry), credible
+
+
 class ResourceError(ValueError):
     """Sanitized, stable failure category with no raw upstream response."""
 
@@ -562,8 +582,11 @@ class ResourceManager:
             edge_type, props = _type(edge), _properties(edge)
             if edge_type not in {"PART_OF_QTL", "PART_OF_QTL_SIGNAL", "PART_OF_GWAS", "PART_OF_GWAS_SIGNAL"}:
                 continue
-            source = source_for(props.get("data_source", ""), self.registry)
-            credible = props.get("credible_set") or props.get("credibleset") or props.get("credible_set_id")
+            try:
+                source, credible = source_record(props, self.registry)
+            except ValueError:
+                groups.append({"status": "unavailable", "error_category": "invalid_credible_set"})
+                continue
             if not source or not credible:
                 groups.append({"status": "unavailable", "error_category": "source_or_credible_set_unmapped",
                     "data_source": props.get("data_source"), "credible_set": credible})

@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 import hmac
+import os
 import json
 import re
 import time
@@ -453,8 +454,16 @@ def create_app(settings=None, vnext_settings=None, **dependencies):
     app.add_middleware(ResultsDispatch, agent_url=settings.agent_url)
     from qwen_dispatch import QwenDispatch
     app.add_middleware(QwenDispatch)
+    from .native_curves import NativeCurveResults
+    from .ccc_mapping import CccMapping
+    app.add_middleware(NativeCurveResults, ccc_mapping=CccMapping(
+        runtime.http, settings.viewer_url, settings.viewer_release, settings.viewer_token_file))
     app.add_middleware(DemoAuthentication, settings=settings)
     app.add_middleware(PrefixMiddleware, prefix=settings.public_path)
+    policy_path = os.environ.get("PANK_RESULTS_SAVED_ACCESS_POLICY")
+    if policy_path:
+        from .saved_access import SavedResultAccess
+        app.add_middleware(SavedResultAccess, policy_path=policy_path, release=settings.viewer_release)
     app.include_router(coloc_router(runtime.coloc))
 
     @app.get("/access")
