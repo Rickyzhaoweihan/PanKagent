@@ -14,7 +14,7 @@ import query_release
 
 
 class LiteratureWorkflowTests(unittest.IsolatedAsyncioTestCase):
-    async def exercise(self, include_literature=None, unavailable=False):
+    async def exercise(self, include_literature=None, unavailable=False, model_choice=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             token = root / 'token'
@@ -34,7 +34,7 @@ class LiteratureWorkflowTests(unittest.IsolatedAsyncioTestCase):
             # This assertion fails if the actual release entrypoint disconnects the adapter.
             self.assertIs(workflow.literature, query_release.literature)
             result = dict(status='complete', retrieval_status='complete',
-                metapath={'nodes': [], 'edges': []}, graph={'nodes': [], 'edges': []})
+                metapath={'nodes': [], 'edges': []}, graph={'nodes': [], 'edges': []}, include_literature=model_choice)
             async def runner(*args, **kwargs):
                 return copy.deepcopy(result)
             async def formatter(*args, **kwargs):
@@ -82,3 +82,9 @@ class LiteratureWorkflowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_source_failure_keeps_sibling_and_marks_partial(self):
         await self.exercise(unavailable=True)
+
+    async def test_model_cannot_disable_default_literature(self):
+        await self.exercise(model_choice=False)
+
+    async def test_explicit_opt_out_overrides_model(self):
+        await self.exercise(include_literature=False, model_choice=True)

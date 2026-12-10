@@ -256,8 +256,10 @@ class Workflow:
             if run['status'] in TERMINAL:
                 return
             run['_result'] = result
-            if run.get('_literature_override') is None and isinstance(result.get('include_literature'), bool):
-                run['_include_literature'] = result['include_literature'] and self.literature is not None
+            # Literature is application-default-on; model output cannot disable it.
+            # Only the caller's explicit preference may opt out.
+            if run.get('_literature_override') is None:
+                run['_include_literature'] = self.literature is not None
             status = result.get('status', 'failed')
             eligible = status in ('complete', 'empty', 'partial') and bool(result.get('metapath'))
             audit = '\n'.join('- ' + a['condition'] + ': ' + a['binding'] for a in result.get('condition_audit', []))
@@ -479,7 +481,7 @@ class Workflow:
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:
             raise HTTPException(422, 'A revision instruction is required')
         history = run['_history'] + [{'original_question': run['question'], 'reviewed_plan': run.get('plan'), 'revision_instruction': instruction}]
-        replacement = self.create(run['question'], run['session_id'], history if include_context else [], run.get('_include_literature', False), key, dict(revision_of=identity, instruction=instruction, include_context=include_context))
+        replacement = self.create(run['question'], run['session_id'], history if include_context else [], run.get('_literature_override'), key, dict(revision_of=identity, instruction=instruction, include_context=include_context))
         self.cancel(identity, 'superseded')
         return replacement
 
