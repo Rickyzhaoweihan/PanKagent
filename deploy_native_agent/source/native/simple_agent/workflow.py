@@ -190,7 +190,8 @@ class Workflow:
         if run.get('_template_source'):
             run['plan'].setdefault('answer_mode', 'skill_only' if run['_template_source']['template_id'] == 'functional_traces' else 'graph')
             run['graph_complete'] = True
-        return copy.deepcopy({**{k: v for k, v in run.items() if not k.startswith('_')}, 'elapsed_ms': self.elapsed(run), 'queue_elapsed_ms': self.queue_elapsed(run)})
+        from .ccc_viewer import public_ccc_names
+        return public_ccc_names(copy.deepcopy({**{k: v for k, v in run.items() if not k.startswith('_')}, 'elapsed_ms': self.elapsed(run), 'queue_elapsed_ms': self.queue_elapsed(run)}))
 
     def create(self, question, session_id=None, history=None, include_literature=None, request_id=None, intent=None):
         payload = intent or dict(question=question, session_id=session_id, include_literature=include_literature)
@@ -524,8 +525,8 @@ class Workflow:
             from pankgraph_results.layout import refresh_saved_layout
             value = refresh_saved_layout(value)
             delivered = value.get('combined_query_result', {})
-        from .ccc_viewer import annotate_contexts
-        annotate_contexts(delivered, result)
+        from .ccc_viewer import annotate_contexts, public_ccc_names
+        annotate_contexts(delivered, result, run['question'])
         # First-loop owned graph defines core; only second-loop additions are neighbors.
         primary = run.get('_approved_result', result).get('graph', {})
         core_ids = {str(n.get('id', n.get('~id'))) for n in primary.get('nodes', [])}
@@ -548,7 +549,7 @@ class Workflow:
         if result.get('functional_evidence'):
             value['evidence'] = copy.deepcopy(result['functional_evidence'])
             value['visual_material_kind'] = 'functional_traces'
-        return value
+        return public_ccc_names(value)
 
     def request_presentation(self, identity, phase, graph_revision=None):
         value = self.projection(identity, phase, graph_revision)
