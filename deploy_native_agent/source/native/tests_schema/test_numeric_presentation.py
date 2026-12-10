@@ -8,6 +8,6 @@ class NumericPresentation(unittest.TestCase):
   prepared=prepare('SKAP2',source,'test')
   self.assertEqual(json.loads(prepared.body)['graph'],source['graph'])
   self.assertEqual(source,before)
-  self.assertIn('1.097e-5',prepared.system[0]['text'])
+  self.assertIn('1.097 × 10⁻⁵',prepared.system[0]['text'])
   self.assertIn('<0.01',prepared.system[0]['text'])
-  self.assertEqual(prepared.profile['numeric_presentation_version'],'scientific-3-decimals-v1')
+  self.assertEqual(prepared.profile['numeric_presentation_version'],'scientific-times-ten-v2')
