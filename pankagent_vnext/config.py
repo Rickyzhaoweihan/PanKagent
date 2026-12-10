@@ -74,7 +74,8 @@ class Settings:
             raise ValueError('unsupported reasoning effort')
         if self.model in ('gpt-6-sol','gpt-6.1-sol'):
             self.provider_status_url = ''  # Do not report Anthropic status as OpenAI health.
-        if not 0 < self.budget_usd <= 30 or not 1 <= self.max_concurrent <= 4 or not 1 <= self.max_queue <= 32:
+        budget_limit = 200 if os.environ.get('PANK_SHARED_API_BUDGET') == '1' else 30
+        if not 0 < self.budget_usd <= budget_limit or not 1 <= self.max_concurrent <= 4 or not 1 <= self.max_queue <= 32:
             raise ValueError('invalid development budget or queue limits')
         if not 0 < self.preview_timeout <= 120 or not 0 < self.grouped_preview_timeout <= 120 or not 0 <= self.preview_ttl_seconds <= 3600:
             raise ValueError('invalid preview deadline or reuse window')
