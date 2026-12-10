@@ -64,6 +64,8 @@ class LiteratureWorkflowTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(set(saved['literature']['sources']), {'hirn', 'glkb'})
                     self.assertTrue(saved['literature']['sources']['hirn']['references'])
                     self.assertIn('literature_complete', [event['type'] for event in workflow.runs[rid]['_events']])
+                    workflow.runs[rid]['_presentation'] = {'final': {'presentation': {'literature': []}}}
+                    self.assertEqual(workflow.projection(rid, 'final')['literature'], saved['literature'])
                     restored = type(workflow)(runner, root / 'workflow-state-1104')
                     self.assertEqual(restored.snapshot(rid)['literature'], saved['literature'])
                 self.assertEqual(saved['status'], 'partial' if unavailable else 'completed')

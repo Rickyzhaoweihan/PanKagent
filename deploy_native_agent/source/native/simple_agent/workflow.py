@@ -509,6 +509,8 @@ class Workflow:
                     source={'kind': 'agent', 'run_id': run['run_id'], 'phase': phase}, display={'notice': 'Bounded development KG preview. Confirm the reviewed plan to display the final answer.' if phase == 'preview' else 'Showing ' + str(len(nodes)) + ' retrieved nodes and ' + str(len(edges)) + ' relationships. Retrieval status: ' + str(result.get('retrieval_status') or result['status']) + '.'})
         feature = run.get('_presentation', {}).get(f'{phase}:{revision}', run.get('_presentation', {}).get(phase, {}) if not revision else {})
         value.update(feature.get('presentation', {}))
+        # Layout snapshots can predate literature; the run owns current sources.
+        value['literature'] = run.get('literature', []) if phase == 'final' else []
         # Layout may return projected records. Carry only backend-issued refs
         # from this exact run; never derive ownership from labels or endpoints.
         delivered = value.get('combined_query_result', {})
