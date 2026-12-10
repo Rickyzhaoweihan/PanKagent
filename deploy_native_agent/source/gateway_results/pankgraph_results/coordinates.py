@@ -3,6 +3,7 @@ import asyncio
 import csv
 import io
 import json
+import os
 import re
 from pathlib import Path
 
@@ -13,6 +14,13 @@ class CoordinateLookup:
         self.cache = {}
         self.last_error = None
         self.metadata = None
+        self.reviewed = {}
+        index = os.environ.get("PANK_REVIEWED_COORDINATES")
+        if index:
+            data = json.loads(Path(index).read_text())
+            if data.get("assembly") != "GRCh38" or data.get("coordinate_system") != "1-based" or not data.get("sources"):
+                raise ValueError("invalid_reviewed_coordinate_index")
+            self.reviewed = data["coordinates"]
 
     async def _run(self, *args):
         process = await asyncio.create_subprocess_exec(self.command, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
@@ -27,8 +35,10 @@ class CoordinateLookup:
         return output
 
     async def __call__(self, ids):
+        requested = list(dict.fromkeys(map(str, ids)))
+        reviewed = {rid: self.reviewed[rid] for rid in requested if rid in self.reviewed}
         ids = list(dict.fromkeys(str(v) for v in ids if re.fullmatch(r"rs\d+", str(v))))[:5000]
-        missing = [value for value in ids if value not in self.cache]
+        missing = [value for value in ids if value not in self.cache and value not in reviewed]
         for offset in range(0, len(missing), 100):
             group = missing[offset:offset + 100]
             try:
@@ -66,4 +76,4 @@ class CoordinateLookup:
                 break
         if len(self.cache) > 10000:
             self.cache = {key: self.cache[key] for key in ids if key in self.cache}
-        return {rid: self.cache[rid] for rid in ids if self.cache.get(rid)}
+        return {**reviewed, **{rid: self.cache[rid] for rid in ids if self.cache.get(rid)}}
