@@ -27,7 +27,7 @@
     "deploy_native_agent/source/gateway_results/pankgraph_results/viewer_proxy.py": "9249ef171d0942953fab54b2a81f15bca1a8f12889d25340f8163efcf5565082",
     "deploy_native_agent/source/gateway_results/simple_agent/comparison.py": "e5645a4dee9a08b83fba32e9badb78df4300fe57621c23fc06d594ce5d2ab6c9",
     "deploy_native_agent/source/native/pankagent_query/core.py": "56275951d9afbadadf07f93880bc45e9312e86af369c0edd9ea37671ecf7b7bf",
-    "deploy_native_agent/source/native/pankagent_query/formatting.py": "12b01f7bb5036e0b8591218912f26012110b5b21174d7488a9b473cc1ee84a16",
+    "deploy_native_agent/source/native/pankagent_query/formatting.py": "1f47c29c7ffad211e3769f73aae072f33fbc2e319a902f5ca4aa22016bdebeb5",
     "deploy_native_agent/source/native/query_release.py": "efcd6be09656d4ad47cb0fe9bc60c9d719546f63eba4b1947d9bf03c307fc183",
     "deploy_native_agent/source/native/simple_agent/features.py": "9605314781b3093c223eb4b3380e05eae1189f06c2bd7f0cf1504bb87ce5eb38",
     "deploy_native_agent/source/native/simple_agent/formatter.py": "a23d0164c96d1f9b7d137167f313653f9b62d168152f0986dbb94ef24082eec7",
@@ -44,6 +44,7 @@
     "deploy_native_agent/source/native/release_api.py": "0b98a3699b7741b18da6398bd8f011c0595cf36bb94d4f18b7297ada79d7cf59",
     "deploy_native_agent/source/native/tests_schema/test_release_dispatch_no_legacy.py": "3df149b5acc11610b11c24b8f13197ff886b95e051c8aedcaee1d39403b9032b",
     "deploy_native_agent/source/native/tests_schema/test_combined_api_budget.py": "ade4dfbf39011c9f55dd4d36087840efdeda574f3fdf82ad9068da5f1539bbe9",
-    "tests_health/test_ec2_targets.py": "e3191d6e46d9a8cad85970aaa3787a0ce5be95754d83742d46ce10855e5fc023"
+    "tests_health/test_ec2_targets.py": "e3191d6e46d9a8cad85970aaa3787a0ce5be95754d83742d46ce10855e5fc023",
+    "deploy_native_agent/source/native/tests_schema/test_numeric_presentation.py": "7ca396c57b33c12ada5bbb38cf915b9ae0410e21ccf1e69967b684fc2a701965"
   }
 }

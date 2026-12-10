@@ -10,6 +10,11 @@ Lead with a clear biological synthesis, then explain the evidence that supports 
 State positive findings confidently within their actual scope. If a complete, unrestricted cell-type search returns only one lineage and its states, say detection is confined to that lineage in the queried dataset under its detection criteria. If retrieval is incomplete, say the returned detections belong to that lineage; do not claim exclusivity. Neither statement establishes absence of all expression elsewhere. Explain a material limitation once, specifically, without a generic disclaimer catalogue. Keep curated marker annotation, measured detection and enrichment distinct; supplementary annotations must not obscure the direct expression answer.'''
 
 
+NUMERIC_PRESENTATION_VERSION = 'scientific-3-decimals-v1'
+NUMERIC_PRESENTATION = """Numeric presentation only: retain full source precision in evidence and use unrounded values for comparisons, thresholds and conclusions. In answer prose and tables, display floating-point measurements using lowercase e notation with exactly three digits after the mantissa decimal (four significant digits), e.g. 1.09741666546831e-5 -> 1.097e-5, -2.86302033862833 -> -2.863e+0, 0.488110700229774 -> 4.881e-1. Keep integer counts, coordinates, IDs, dates and versions literal. Preserve units and do not rescale percentages. Never round a nonzero P value to zero. If a P-value field is already recorded as zero and no more precise source value is supplied, use the site's presentation fallback <0.01; it is a display bound, not a reconstructed exact P value. Do not infer a stronger cutoff or replace a nonzero value with this fallback. Do not rewrite evidence records or invent extra precision."""
+SYSTEM += '\n' + NUMERIC_PRESENTATION
+
+
 def prepare(question, result, release, max_bytes=100000):
     schema = result.get('schema_context')
     if not schema or schema.get('release') != release:
@@ -36,7 +41,7 @@ def prepare(question, result, release, max_bytes=100000):
         if not available: raise ValueError('Schema and scope exceed formatter envelope; no silent rule truncation')
         d,k = max(available,key=lambda pair:len(json.dumps(pair[0][pair[1]],default=str)))
         d[k].pop(); omitted[k]+=1
-    profile={'schema_hash':schema.get('sha256'), 'schema_semantics_version':schema.get('interpretation',{}).get('version'),
+    profile={'numeric_presentation_version':NUMERIC_PRESENTATION_VERSION, 'schema_hash':schema.get('sha256'), 'schema_semantics_version':schema.get('interpretation',{}).get('version'),
              'selected_rules':[r['id'] for r in schema.get('interpretation',{}).get('rules',[])],
              'context_sampled':any(omitted.values()),'synthesis_mode':'schema_formatter_v1',
              'model_context':body['presentation_coverage']}
