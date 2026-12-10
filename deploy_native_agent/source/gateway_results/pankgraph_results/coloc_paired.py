@@ -38,5 +38,5 @@ async def read_members(page, release, record, properties, role, limit):
     if metadata is None or len(rows) != metadata["n_members"]:
         raise ValueError("Incomplete credible set")
     return rows, {"label": metadata["description"], "status": "available", "url": metadata["data_source_url"],
-                  "source_version": snapshot, "source_completeness": metadata["completeness"],
+                  "source_version": metadata.get("data_version"), "source_completeness": metadata["completeness"],
                   "coverage": {"scope": "credible_set", "complete": True, "returned": len(rows)}}, []

@@ -24,7 +24,8 @@ def simple_route(internal, method, body=b''):
         return identity.startswith(('simple-', 'plan-'))
     if internal == '/results' and method == 'POST':
         try:
-            return str(json.loads(body).get('run_id', '')).startswith('simple-')
+            payload = json.loads(body)
+            return payload.get('template_id') == 'functional_traces' or str(payload.get('run_id', '')).startswith('simple-') or (payload.get('template_id') in ('qtl_by_gene','qtl_by_variant','qtl_by_variant_gene','gwas_by_variant') and bool(payload.get('parameters', {}).get('edge_id')))
         except (ValueError, AttributeError):
             return False
     if internal.startswith('/results/'):

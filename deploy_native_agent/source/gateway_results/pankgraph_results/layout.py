@@ -29,7 +29,7 @@ from .vendor.graph_viewer.layout_engine.config import LayoutConfig
 
 
 UPSTREAM_COMMIT = "a0074dedf20da9977864bf11460757d8d357e653"
-LAYOUT_VERSION = "pankgraph-regular-10-metapath-cycles"
+LAYOUT_VERSION = "pankgraph-regular-11-schema-label-geometry"
 COORDINATE_SCALE = 1 / 3
 # A fixed iteration count makes completed layouts deterministic. The parent
 # process owns the hard wall-clock bound across optimization, routing and metrics.
@@ -38,6 +38,23 @@ CONFIG = LayoutConfig(max_iterations=1, time_budget_ms=3_600_000)
 
 def _digest(value: object) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+
+
+def _geometry_graph(graph):
+    """Resolve layout roles from validated schema refs, preserving evidence labels.
+
+    Inherited labels and biotypes describe the same entity. The evidence ref is
+    already schema-resolved; use it only when it is one of the recorded labels.
+    """
+    nodes = []
+    for node in graph["nodes"]:
+        ref = node.get("ref") or {}
+        kind = ref.get("type_id")
+        labels = node.get("~labels", [])
+        if ref.get("kind") == "node" and kind in labels:
+            node = {**node, "~labels": [kind]}
+        nodes.append(node)
+    return {**graph, "nodes": nodes}
 
 
 def _initial_coords(graph: dict, focus: list[str]) -> dict:
@@ -62,7 +79,9 @@ def _initial_coords(graph: dict, focus: list[str]) -> dict:
                     queue.append(neighbor)
     dimensions = {}
     for nid in order:
-        label = str(nodes[nid].get("display_label") or nid)
+        node = nodes[nid]
+        label = str(node.get("list_label") or node.get("~properties", {}).get("name") or node.get("display_label") or node.get("~properties", {}).get("id") or nid)
+        label = label if len(label) <= 55 else label[:52] + "…"
         # The renderer uses 6px text and 4px padding on each side. Scale the
         # entire upstream coordinate system rather than changing its geometry.
         width = max(20.0, min(80, len(label)) * 3.6 + 10)
@@ -152,7 +171,7 @@ def _previous(value: dict | None, graph_version: str) -> tuple[dict | None, str]
 
 def _general_metapath_result(graph, core, coords=None):
     from .vendor.graph_viewer.layout_engine.path_layout import path_layout
-    structured = path_layout(graph, core, coords if coords is not None else _initial_coords(graph, core), CONFIG)
+    structured = path_layout(_geometry_graph(graph), core, coords if coords is not None else _initial_coords(graph, core), CONFIG)
     if structured is None:
         return None
     return {"status": "optimized", "engine": structured.metadata["engine"],
@@ -380,7 +399,7 @@ class LayoutService:
             small_graph = 0 < len(graph['nodes']) < 10
             ordered_list = None
             if previous is None:
-                ordered_list = metapath_sections(graph, core)
+                ordered_list = metapath_sections(_geometry_graph(graph), core)
                 if ordered_list is None and len(graph["nodes"]) > 25 and center_spread is None:
                     ordered_list = relationship_list(graph, core)
             if not graph["nodes"]:
@@ -392,7 +411,7 @@ class LayoutService:
             else:
                 self._busy = True
                 try:
-                    worker_graph = {"nodes": [{key: node[key] for key in ("~id", "~labels", "~properties")} for node in graph["nodes"]],
+                    worker_graph = {"nodes": [{key: node[key] for key in ("~id", "~labels", "~properties", "ref") if key in node} for node in graph["nodes"]],
                                     "edges": [{key: edge[key] for key in ("~id", "~start", "~end", "~type")} for edge in graph["edges"]]}
                     computed = await self._run_worker({
                         "graph": worker_graph,
@@ -471,7 +490,7 @@ def refresh_saved_layout(value):
         return value
     started = time.monotonic()
     computed = (_general_metapath_result(graph, list(value.get("core_nodes", ())))
-                if len(graph.get("nodes", [])) <= 25 and metapath_sections(graph, value.get("core_nodes", ())) is None else None)
+                if len(graph.get("nodes", [])) <= 25 and metapath_sections(_geometry_graph(graph), value.get("core_nodes", ())) is None else None)
     if computed is not None:
         details = computed["details"]
         layout_info = {key: item for key, item in value.get("layout", {}).items()
@@ -487,7 +506,7 @@ def refresh_saved_layout(value):
                 "edge_routes": computed["edge_routes"], "layout_version": LAYOUT_VERSION, "layout": layout_info,
                 "metadata": {**value.get("metadata", {}), "layout": layout_info},
                 "component_status": {**value.get("component_status", {}), "layout": "optimized"}}
-    computed = metapath_sections(graph, value.get("core_nodes", ()))
+    computed = metapath_sections(_geometry_graph(graph), value.get("core_nodes", ()))
     if computed is None:
         return value
     details = computed.get("details", {})

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx
 
-CCC = 'LIGAND_RECEPTOR'
+CCC = 'CELL_CELL_COMMUNICATION'
 COLUMNS = ('record_id', 'source', 'target', 'sender_cell_id', 'receiver_cell_id', 'selection_status')
 MODEL_COLUMNS = ('ligand_complex', 'receptor_complex', 'source', 'target', 'condition', 'treatment')
 MAX_ROWS = 48

@@ -39,13 +39,32 @@ def controls(route):
                 break
             vertices.pop()
         vertices.append(p)
-    result = []
-    for a, b, c in zip(vertices, vertices[1:], vertices[2:]):
-        incoming, outgoing = math.dist(a, b), math.dist(b, c)
-        reach = min(24., incoming * .45, outgoing * .45)
-        # Midpoints between adjacent controls lie on the reserved straight lanes.
-        result.extend([towards(b, a, reach / incoming), b, towards(b, c, reach / outgoing)])
-    return result or [towards(start, end, .5)]
+    # Simple monotone routes need broad bends, not endpoint doglegs. Keep the
+    # planned outer lane, but distribute its controls across the dominant axis.
+    axis = 0 if abs(end[0] - start[0]) >= abs(end[1] - start[1]) else 1
+    cross = 1 - axis
+    span = end[axis] - start[axis]
+    direction = 1 if span >= 0 else -1
+    monotone = all((b[axis] - a[axis]) * direction >= -.001
+                   for a, b in zip(vertices, vertices[1:]))
+    if monotone and abs(span) > .001 and len(vertices) > 2:
+        low, high = sorted((start[cross], end[cross]))
+        below = min(p[cross] for p in vertices) < low - .001
+        above = max(p[cross] for p in vertices) > high + .001
+        if below != above:
+            lane = (min if below else max)(p[cross] for p in vertices)
+            result = [towards(start, end, .25), towards(start, end, .75)]
+            for p in result:
+                p[cross] = lane
+            return result
+        if not below and not above:
+            result = [towards(start, end, .4), towards(start, end, .6)]
+            result[0][cross], result[1][cross] = start[cross], end[cross]
+            return result
+    # Preserve more complex obstacle-avoiding routes as tangent-continuous
+    # quadratics through the original control polygon.
+    return vertices[1:-1] or [towards(start, end, .5)]
+
 
 
 def spread_hub_routes(data, routes):

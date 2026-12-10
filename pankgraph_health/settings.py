@@ -56,7 +56,9 @@ class Settings:
     retention_days: int = 7
     agent_url: str = 'http://127.0.0.1:8794'
     results_url: str = 'http://127.0.0.1:8795'
-    functional_url: str = 'https://functional.pankgraph.org/health'
+    functional_url: str = 'https://api-dev.pankgraph.org/api/functional/health'
+    qtl_url: str = 'https://api-dev.pankgraph.org/api/qtl/health'
+    data_url: str = 'https://api-dev.pankgraph.org/health/ready'
     port: int = 8796
     frontend_headers: dict = field(default_factory=dict, repr=False)
     cypher_url: str = 'http://127.0.0.1:33917'

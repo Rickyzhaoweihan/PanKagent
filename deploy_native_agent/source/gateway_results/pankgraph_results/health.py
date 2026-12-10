@@ -2,6 +2,7 @@
 import asyncio
 from datetime import datetime, timezone
 import time
+import os
 
 
 def iso(epoch):
@@ -42,7 +43,7 @@ class ResultsHealth:
             except Exception as exc:
                 self.record(name, "unavailable", time.monotonic() - started, type(exc).__name__)
         async def agent():
-            url = ('http://127.0.0.1:18864/health' if self.runtime.settings.viewer_release
+            url = (os.environ.get('PANK_RESULTS_NATIVE_HEALTH_URL', 'http://127.0.0.1:18864/health') if self.runtime.settings.viewer_release
                    else self.runtime.settings.agent_url + "/health/ready")
             r = await self.runtime.http.get(url)
             r.raise_for_status()

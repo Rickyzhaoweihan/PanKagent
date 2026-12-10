@@ -105,6 +105,10 @@ def project_evidence(evidence: dict, focus_ids: list[str] | None = None) -> dict
             visible_name = str(name) if len(str(name)) <= 15 else str(props.get("id") or nid)
             projected = {"~id": nid, "~labels": labels, "~properties": props,
                          "display_type": NODE_DISPLAY_TYPES.get(label, label), "display_label": visible_name}
+            # Preserve an exact schema-issued type reference for layout roles.
+            ref = node.get("ref")
+            if isinstance(ref, Mapping) and ref.get("kind") == "node" and ref.get("type_id") in labels and str(ref.get("id")) == nid:
+                projected["ref"] = _json_value(ref, counters)
             if nid in nodes:
                 counters["duplicate_nodes"] += 1
                 if nodes[nid] != projected:

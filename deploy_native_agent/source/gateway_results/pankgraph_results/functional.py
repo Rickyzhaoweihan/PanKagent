@@ -28,10 +28,18 @@ def parameters(values, trace=False):
 async def fetch(http,path,params):
     if path not in PATHS:raise ValueError('unknown_functional_endpoint')
     params=dict(params)
+    dimensions={}
+    for key,limit in (('plot_width',1920),('plot_height',1200),('retry',10000)):
+        value=params.pop(key,None)
+        if value is not None:
+            if path != 'api/charts/cohort-traces.png' or not str(value).isdigit() or not 0 <= int(value) <= limit:
+                raise ValueError('invalid_functional_plot_size')
+            if key != 'retry':dimensions[key]=str(value)
     result_page=params.pop('result_page', None)
     if result_page is not None and (path != 'api/charts/cohort-traces.png' or result_page != 'Yes'):
         raise ValueError('invalid_functional_plot_format')
     params=parameters(params)
+    params.update(dimensions)
     if result_page is not None:params['result_page']=result_page
     async with http.stream('GET',BASE+'/'+path,params=params,timeout=15) as response:
         response.raise_for_status()

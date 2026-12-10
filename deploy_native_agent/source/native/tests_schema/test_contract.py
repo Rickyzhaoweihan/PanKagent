@@ -16,7 +16,7 @@ def pattern(link='LINK_A',target='Category',annotation='MEMBER'):
 def call(name,args):return [{'type':'tool_use','id':'c','name':name,'input':args}]
 def query(purpose='requested',pat=None):return call('query',{'purpose':purpose,'pattern':pat or pattern(),'standardized_question':'original scope'})
 def select(ids=('q1',),purpose='requested'):return call('select_results',{'selections':[{'query_id':q,'purpose':purpose} for q in ids]})
-def finish(status='empty'):return call('finish',{'status':status,'standardized_question':'original scope','answer':'Outcome.'})
+def finish(status='empty'):return call('finish',{'status':status,'standardized_question':'original scope','answer':'Outcome.','follow_up_candidates':[]})
 class Transport:
  def __init__(self,steps,nonempty=False):self.steps=iter(steps);self.calls=[];self.nonempty=nonempty;self.final_retries=0;self.last_finish=None
  async def call(self,action,args):
@@ -37,6 +37,11 @@ class Contract(unittest.IsolatedAsyncioTestCase):
  def tearDown(self):self.tmp.cleanup()
  async def run_steps(self,steps,nonempty=False,seed=None):
   t=Transport(steps,nonempty);r=await Agent(self.pack,t).run('original scope',seed=seed,phase='enrich' if seed else 'prepare');return r,t
+ async def test_finish_requires_explicit_delivery_selection(self):
+  r,t=await self.run_steps([query(),finish(),select(),finish()])
+  self.assertEqual(len(r['error_records']),1)
+  self.assertIn('no selected evidence',r['error_records'][0]['message'])
+  self.assertEqual(r['selected_queries'][0]['query_id'],'q1')
  def test_index_has_endpoints_and_directions(self):
   v=self.pack.view();self.assertEqual(v['relationship_index']['LINK_B']['allowed_traversal'],['out','either']);self.assertIn('identity_fields',v)
  def test_no_dataset_literals_in_prompt(self):

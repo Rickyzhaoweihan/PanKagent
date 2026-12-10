@@ -22,7 +22,7 @@ class ResultsSettings:
     public_path: str = field(default_factory=lambda: env("PUBLIC_PATH", "/pankgraph-vnext"))
     max_concurrent: int = 2
     max_queue: int = 8
-    display_nodes: int = 100
+    display_nodes: int = 30
     layout_timeout: float = 5.0
     resource_timeout: float = 10.0
     resource_max_bytes: int = 50 * 1024 * 1024

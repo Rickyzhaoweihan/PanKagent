@@ -160,14 +160,14 @@ def record_from_row(row, graph_version):
         "gwas_credible_set_id": gwas_set, "qtl_credible_set_id": qtl_set,
         "dataset": props["coloc_dataset"], "tissue": tissue, "qtl_type": qtl_type,
         "data_source": props["data_source"], "data_version": props["data_version"],
-        "nsnp": _integer(props.get("nsnp")), "posteriors": posteriors,
+        "nsnp": _integer(props.get("n_snps", props.get("nsnp"))), "posteriors": posteriors,
         "gwas_leads": _leads(props.get("gwas_lead_vars")), "qtl_leads": _leads(props.get("qtl_lead_vars")),
         "notices": notices}
 
 
 def _association(props):
     return {"member": True, "pip": _number(props.get("pip"), probability=True),
-        "nominal_p": _number(props.get("nominal_p", props.get("p_value")), probability=True),
+        "nominal_p": _number(props.get("nominal_p_value", props.get("nominal_p", props.get("p_value"))), probability=True),
         "effect_allele": _text(props.get("effect_allele")),
         "other_allele": _text(props.get("other_allele", props.get("non_effect_allele"))),
         "slope": _number(props.get("slope"))}
@@ -461,7 +461,7 @@ class ColocExplorer:
         return extract["raw"], role + "-" + record_id + ".tsv"
 
     async def _detail(self, record, original):
-        paired = self.graph_version in {"PanKgraph_1104", "PanKgraph_202612_symposium"} and record["data_source"] == "PanKbase"
+        paired = self.graph_version in {"PanKgraph_1104", "PanKgraph_202612_symposium", "PanKgraph_20261209_local_review"} and record["data_source"] == "PanKbase"
         if paired:
             async def fetch(role):
                 try:

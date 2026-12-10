@@ -186,7 +186,7 @@ class Collector:
         value = result.get('data',{})
         raw = value.get('state',value.get('status'))
         raw = raw if isinstance(raw,str) else ''
-        mapped = {'ok':'healthy','up':'healthy','down':'unavailable','error':'unavailable'}.get(raw,raw)
+        mapped = {'ok':'healthy','up':'healthy','ready':'healthy','down':'unavailable','error':'unavailable'}.get(raw,raw)
         state = mapped if mapped in STATES else 'unknown'
         if result.get('error') or result.get('status') == 503: state = 'unavailable'
         if value.get('ok') is False or value.get('ready') is False: state = 'unavailable'
@@ -294,13 +294,15 @@ class Collector:
 
     async def collect(self):
         token = {'Authorization':'Bearer '+self.settings.agent_token} if self.settings.agent_token else {}
-        agent, results, frontend, gateway, replica_a, replica_b, functional, dev_frontend = await asyncio.gather(
+        agent, results, frontend, gateway, replica_a, replica_b, functional, dev_frontend, dev_qtl, dev_data = await asyncio.gather(
             self.service('agent',self.settings.agent_url,2,token),self.service('results',self.settings.results_url,1,{}),
             self.frontend(),self.cypher('cypher.gateway','Cypher gateway',self.settings.cypher_url,True),
             self.cypher('cypher.replica_a','Cypher replica A',self.settings.cypher_replica_a_url),
             self.cypher('cypher.replica_b','Cypher replica B',self.settings.cypher_replica_b_url),
-            self.simple('functional.api','Functional data API',self.settings.functional_url), self.dev_frontend())
-        components = agent[0]+results[0]+[frontend,dev_frontend,gateway,replica_a,replica_b,functional]
+            self.simple('functional.api','Dev functional data API',self.settings.functional_url), self.dev_frontend(),
+            self.simple('dev.qtl.api','Dev QTL API',self.settings.qtl_url),
+            self.simple('dev.data.api','Dev component data API',self.settings.data_url))
+        components = agent[0]+results[0]+[frontend,dev_frontend,gateway,replica_a,replica_b,functional,dev_qtl,dev_data]
         resources = obj(results[2].get('resources'))
         # Resource operations remain observational, not fresh HTTP download probes.
         for key,value in list(resources.get('source_observations',{}).items())[:40] if isinstance(resources.get('source_observations'),dict) else []:

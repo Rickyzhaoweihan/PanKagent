@@ -88,7 +88,7 @@ def evidence_input(question, result, release):
                     for e in pattern['edges'] for f in e.get('filters', [])]
     # An executed pattern is structurally checked. Human confirmation is not an
     # independent scientific validator, so do not invent verified query coverage.
-    step = dict(question=question, purpose='primary', nodes=nodes, edges=edges, rows=[],
+    step = dict(question=question, purpose='primary', nodes=nodes, edges=edges, rows=result.get('template_rows', []),
                 status=result['retrieval_status'], truncated=result['retrieval_status']=='partial', graph_version=release,
                 queries=[{'cypher': result['cypher'], 'parameters': result['parameters']}],
                 requested_scope={'constraints': constraints, 'pattern': pattern},

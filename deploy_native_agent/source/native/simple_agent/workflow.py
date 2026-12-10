@@ -187,6 +187,9 @@ class Workflow:
 
     def snapshot(self, identity):
         run = self.get(identity)
+        if run.get('_template_source'):
+            run['plan'].setdefault('answer_mode', 'skill_only' if run['_template_source']['template_id'] == 'functional_traces' else 'graph')
+            run['graph_complete'] = True
         return copy.deepcopy({**{k: v for k, v in run.items() if not k.startswith('_')}, 'elapsed_ms': self.elapsed(run), 'queue_elapsed_ms': self.queue_elapsed(run)})
 
     def create(self, question, session_id=None, history=None, include_literature=None, request_id=None, intent=None):
@@ -349,6 +352,7 @@ class Workflow:
         run['enrichment'] = run['_result'].get('enrichment', {'status': 'complete'})
         version = run['run_id'] + ':enriched'
         run['evidence'] = {**run['preview']['evidence'], 'graph_version': version, 'graph_revision': revision, 'kg_release': self.graph_release,
+                           'follow_up_questions': list(run['_result'].get('follow_up_questions', [])),
                            'completeness': run['_result'].get('retrieval_status'),
                            'truncated': run['_result'].get('retrieval_status') == 'partial'}
         run.setdefault('_graph_evidence', {})[str(revision)] = copy.deepcopy(run['evidence'])
@@ -415,9 +419,17 @@ class Workflow:
                 self.pause(run)
                 run.update(status='partial', stage='Completed', errors=[{'component': 'formatter', 'message': str(exc)[:500]}])
                 run['_format_failure'] = getattr(exc, 'metadata', {})
-                run['graph_answer'] = run.get('graph_answer') or 'The approved graph is available, but the formatting agent could not produce the final answer.'
+                if run.get('_template_fallback'):
+                    run['graph_answer'] = run['_template_fallback']
+                    run['answer_fallback'] = {'reason':'formatter_unavailable','kind':'recorded_signal_table'}
+                else:
+                    run['graph_answer'] = run.get('graph_answer') or 'The approved graph is available, but the formatting agent could not produce the final answer.'
                 self.event(run, 'graph_answer', {'answer': run['graph_answer'], 'delta': False, **self.graph_metadata(run, 'final')})
                 self.event(run, 'terminal', {'status': 'partial', 'errors': run['errors']})
+
+    async def create_template(self, body):
+        from .template_entry import admit_template
+        return await admit_template(self, body)
 
     def retry_formatter(self, identity):
         run = self.get(identity)
@@ -503,12 +515,39 @@ class Workflow:
                 original = recorded.get(str(item.get('id', item.get('~id'))), {})
                 for key in ('ref', 'display_type'):
                     if key in original: item[key] = copy.deepcopy(original[key])
+        # Old saved runs retain evidence but may predate display geometry fixes.
+        # The feature bundle is also used to create new layouts; no new query.
+        import os, sys
+        feature_release = os.environ.get('SIMPLE_AGENT_FEATURE_RELEASE')
+        if feature_release:
+            if feature_release not in sys.path: sys.path.insert(0, feature_release)
+            from pankgraph_results.layout import refresh_saved_layout
+            value = refresh_saved_layout(value)
+            delivered = value.get('combined_query_result', {})
+        from .ccc_viewer import annotate_contexts
+        annotate_contexts(delivered, result)
+        # First-loop owned graph defines core; only second-loop additions are neighbors.
+        primary = run.get('_approved_result', result).get('graph', {})
+        core_ids = {str(n.get('id', n.get('~id'))) for n in primary.get('nodes', [])}
+        value['core_nodes'] = sorted(core_ids.intersection(str(n['~id']) for n in delivered.get('nodes', [])))
+        value['xy_json'] = copy.deepcopy(value.get('xy_json', {}))
+        for identity, point in value['xy_json'].items():
+            if isinstance(point, dict):
+                point['Level'] = 'Core' if str(identity) in core_ids else 'Neighbor'
+
         value['resources_tabs'] = feature.get('resources', {}).get('resources_tabs', {})
         value.update(graph_revision=revision, kg_release=self.graph_release, readiness='ready', node_count=len(graph['nodes']), edge_count=len(graph['edges']), enrichment=run.get('enrichment'))
         if graph_revision is not None and revision != run.get('_phase_revisions', {}).get(phase):
             value['evidence'] = run.get('_graph_evidence', {}).get(str(revision), value['evidence'])
             value['completeness'] = value['evidence'].get('completeness', value['completeness'])
         value['component_status'] = {**value['component_status'], 'resources': feature.get('resources', {}).get('status', 'pending' if self.presentation else 'not_requested')}
+        if run.get('_template_source'):
+            value['source'] = run['_template_source']
+            value['component_status']['answer'] = 'pending' if run['status'] not in TERMINAL else 'available' if run.get('graph_answer') else 'unavailable'
+            if run.get('answer_fallback'): value['answer_fallback'] = run['answer_fallback']
+        if result.get('functional_evidence'):
+            value['evidence'] = copy.deepcopy(result['functional_evidence'])
+            value['visual_material_kind'] = 'functional_traces'
         return value
 
     def request_presentation(self, identity, phase, graph_revision=None):
@@ -524,13 +563,17 @@ class Workflow:
         from .formatter import evidence_input
         feature = run.setdefault('_presentation', {}).setdefault(f'{phase}:{revision}', {})
         result = copy.deepcopy(self.graph_result(run, phase, revision))
-        steps = evidence_input(run['question'], result, self.graph_release)
-        evidence = {'steps': list(steps.values()), 'graph_version': self.graph_release,
-                    'completeness': result['retrieval_status'], 'truncated': result['retrieval_status'] == 'partial'}
+        if result.get('functional_evidence'):
+            evidence = copy.deepcopy(result['functional_evidence'])
+        else:
+            steps = evidence_input(run['question'], result, self.graph_release)
+            evidence = {'steps': list(steps.values()), 'graph_version': self.graph_release,
+                        'completeness': result['retrieval_status'], 'truncated': result['retrieval_status'] == 'partial'}
         def receive(kind, payload):
             if kind == 'presentation' and not run.get('_cancel_requested') and run['status'] not in ('cancelled', 'interrupted', 'superseded'):feature['presentation'] = payload;self.save(run)
         try:
-            resources = await asyncio.wait_for(self.presentation(evidence, [], receive), 45)
+            core_ids = [str(n.get('id', n.get('~id'))) for n in run.get('_approved_result', result).get('graph', {}).get('nodes', [])]
+            resources = await asyncio.wait_for(self.presentation(evidence, core_ids, receive), 45)
             if not run.get('_cancel_requested') and run['status'] not in ('cancelled', 'interrupted', 'superseded'): feature['resources'] = resources
         except asyncio.CancelledError:
             feature['resources'] = {'status': 'cancelled'}
@@ -592,6 +635,8 @@ def router(workflow):
         return StreamingResponse(stream(), media_type='text/event-stream', headers={'Cache-Control': 'no-cache'})
     @api.post('/results', status_code=202)
     async def project(body: dict):
+        if body.get('template_id'):
+            return await workflow.create_template(body)
         value = workflow.request_presentation(body.get('run_id'), body.get('phase', 'final'), body.get('graph_revision'))
         return {'result_id': value['result_id'], 'status': value['status'], 'graph_revision': value['graph_revision']}
     @api.get('/results/{identity}')

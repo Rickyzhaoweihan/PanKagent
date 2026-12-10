@@ -6,6 +6,8 @@ import httpx
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from .ccc_mapping import ccc_schema
+
 
 def install_viewer_proxy(app, http, *, url='', release='', token_file=''):
     if url:
@@ -62,6 +64,8 @@ def install_viewer_proxy(app, http, *, url='', release='', token_file=''):
             raise HTTPException(502,'Evidence response version mismatch.')
         if operation=='schema' and result.get('release_id')!=release:
             raise HTTPException(502,'Evidence schema version mismatch.')
+        if operation=='schema':
+            result = ccc_schema(result)
         if operation=='inspect' and result.get('ref')!=body['ref']:
             raise HTTPException(502,'Evidence object mismatch.')
         return JSONResponse({**result,'release_id':release},headers={'Cache-Control':'no-store'})

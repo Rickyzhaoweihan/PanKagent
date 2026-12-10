@@ -36,6 +36,8 @@ def install(app, legacy, root, config_path):
     state_directory = release_directory(root, config)
     workflow = Workflow(runner, state_directory, render,
                         literature=literature, presentation=presentation, graph_release=config['release_id'])
+    workflow.template_transport = transport
+    workflow.template_schema = pack
     workflow.context_identity = core.context_identity(pack)
     current = FastAPI()
     current.include_router(router(workflow))

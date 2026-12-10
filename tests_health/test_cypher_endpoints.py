@@ -99,7 +99,7 @@ def test_collection_probes_only_configured_endpoints_and_never_sends_tokens(tmp_
         try:
             await collector.collect()
             endpoints = {str(request.url) for request in calls}
-            expected = {cfg.cypher_url + '/health', cfg.cypher_replica_a_url + '/health', cfg.functional_url}
+            expected = {cfg.cypher_url + '/health', cfg.cypher_replica_a_url + '/health', cfg.functional_url, cfg.qtl_url, cfg.data_url}
             if replica_b:
                 expected.add(replica_b + '/health')
             assert endpoints == expected
