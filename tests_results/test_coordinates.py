@@ -40,3 +40,20 @@ async def test_wrong_assembly_fails_without_querying_coordinates():
     assert await reader(["rs1"]) == {}
     assert calls == [("metadata",)]
     assert reader.last_error == "RuntimeError"
+
+
+@pytest.mark.anyio
+async def test_reviewed_index_preserves_non_rs_ids_without_external_lookup(tmp_path, monkeypatch):
+    path = tmp_path / 'coordinates.json'
+    value = {'chrom': '17', 'pos': 43511281, 'assembly': 'GRCh38', 'verified': True,
+             'source': 'reviewed_genetics_track_GRCh38'}
+    path.write_text(json.dumps({'assembly': 'GRCh38', 'coordinate_system': '1-based',
+        'sources': [{'key': 'reviewed.tsv'}], 'coordinates': {'rs1': value, '17:43511281_A_G': value}}))
+    monkeypatch.setenv('PANK_REVIEWED_COORDINATES', str(path))
+    reader = CoordinateLookup('/does-not-exist')
+    assert await reader(['rs1', '17:43511281_A_G']) == {'rs1': value, '17:43511281_A_G': value}
+    assert reader.last_error is None
+    assert await reader(['unrecorded']) == {}
+    path.write_text(json.dumps({'assembly': 'GRCh37', 'coordinate_system': '1-based', 'sources': [{}]}))
+    with pytest.raises(ValueError):
+        CoordinateLookup()
