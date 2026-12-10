@@ -31,7 +31,7 @@
     "deploy_native_agent/source/native/query_release.py": "efcd6be09656d4ad47cb0fe9bc60c9d719546f63eba4b1947d9bf03c307fc183",
     "deploy_native_agent/source/native/simple_agent/features.py": "9605314781b3093c223eb4b3380e05eae1189f06c2bd7f0cf1504bb87ce5eb38",
     "deploy_native_agent/source/native/simple_agent/formatter.py": "a23d0164c96d1f9b7d137167f313653f9b62d168152f0986dbb94ef24082eec7",
-    "deploy_native_agent/source/native/simple_agent/openai_formatter.py": "0528c7170a68efdcbdcf2edb16d2c6db4f743c700fdd51f4429b189371c80bf2",
+    "deploy_native_agent/source/native/simple_agent/openai_formatter.py": "7543d6c7cb26bda44e387d915b9d469013a57e2b20162780b530ab04cfac96bd",
     "deploy_native_agent/source/native/simple_agent/workflow.py": "42dcab627a116a5d4ad6288d6ba86d70f20450ad788edcb5cb9e4072bb77002e",
     "deploy_native_agent/source/native/tests_schema/test_contract.py": "2ae1853ffd0b8169e86014b570d9f748fceb55bfcbb0a13da77851d0fa0e957c",
     "pankgraph_health/collector.py": "6858315cf1fc59214d78a181bae6b37ddc2c70040b83232bc7cedd68b96dbb86",

@@ -1,4 +1,5 @@
 """Independent evidence-only formatter; query planning remains on Qwen."""
+import asyncio
 import inspect
 import os
 import json
@@ -93,6 +94,8 @@ async def format_final(question, result, release, on_delta=None):
                     kind = event.get('type')
                     if kind == 'response.output_text.delta':
                         await emit(scope.feed(event['delta']))
+                        # Buffered deltas must yield so status/SSE requests remain responsive.
+                        await asyncio.sleep(0)
                     elif kind == 'response.refusal.done':
                         refusals.append(event.get('refusal', ''))
                     elif kind in ('response.completed', 'response.incomplete'):
