@@ -54,6 +54,8 @@ class Settings:
     agent_token: str = ''
     interval: float = 30
     retention_days: int = 7
+    basic_auth: bool = True
+    ec2_native_url: str = ''
     agent_url: str = 'http://127.0.0.1:8794'
     results_url: str = 'http://127.0.0.1:8795'
     functional_url: str = 'https://api-dev.pankgraph.org/api/functional/health'
@@ -82,6 +84,10 @@ class Settings:
                       agent.get('PANK_HEALTH_CYPHER_REPLICA_A_URL', 'http://127.0.0.1:33918')),
                   cypher_replica_b_url=os.environ.get('PANK_HEALTH_CYPHER_REPLICA_B_URL',
                       agent.get('PANK_HEALTH_CYPHER_REPLICA_B_URL', '')))
+        cfg.ec2_native_url = os.environ.get('PANK_HEALTH_EC2_NATIVE_URL', '')
+        if cfg.ec2_native_url:
+            cfg.ec2_native_url = cypher_endpoint(cfg.ec2_native_url)
+            cfg.results_url = cypher_endpoint(os.environ['PANK_HEALTH_EC2_RESULTS_URL'])
         cfg.state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         stat = cfg.state_dir.stat()
         if cfg.state_dir.is_symlink() or stat.st_uid != os.geteuid() or stat.st_mode & 0o077:

@@ -186,7 +186,7 @@ class Collector:
         value = result.get('data',{})
         raw = value.get('state',value.get('status'))
         raw = raw if isinstance(raw,str) else ''
-        mapped = {'ok':'healthy','up':'healthy','ready':'healthy','down':'unavailable','error':'unavailable'}.get(raw,raw)
+        mapped = {'ok':'healthy','up':'healthy','live':'healthy','ready':'healthy','down':'unavailable','error':'unavailable'}.get(raw,raw)
         state = mapped if mapped in STATES else 'unknown'
         if result.get('error') or result.get('status') == 503: state = 'unavailable'
         if value.get('ok') is False or value.get('ready') is False: state = 'unavailable'
@@ -292,7 +292,29 @@ class Collector:
                      'bundle_sha256': self.dev_asset_sha256 if asset == self.dev_asset else None},
             scope='Public dev HTML and JavaScript delivery only; no credentials, scientific queries or inference. Browser interaction requires separate acceptance.')
 
+    async def collect_ec2(self):
+        native, results, frontend, functional, qtl, data = await asyncio.gather(
+            self.simple('agent.native', 'EC2 PanKagent', self.settings.ec2_native_url+'/health'),
+            self.service('results', self.settings.results_url, 1, {}),
+            self.dev_frontend(),
+            self.simple('functional.api','Dev functional data API',self.settings.functional_url),
+            self.simple('dev.qtl.api','Dev QTL API',self.settings.qtl_url),
+            self.simple('dev.data.api','Dev component data API',self.settings.data_url))
+        payload=results[2];resources=obj(payload.get('resources'));now=time.time()
+        snapshot={'version':1,'collected_at':iso(now),'collected_epoch':now,
+            'interval_seconds':self.settings.interval,
+            'components':[native]+results[0]+[frontend,functional,qtl,data],
+            'metrics':{'agent':{},'results':results[1]},
+            'budget':{k:v for k,v in details(payload.get('budget')).items() if k.endswith('_usd')},
+            'queues':{'agent':{},'results':{k:v for k,v in obj(payload.get('queue')).items() if k in {'active','depth','capacity'} and isinstance(v,(int,float))}},
+            'layout':details(payload.get('layout')),'resource_activity':details(resources),
+            'scope':'EC2 dev observations through private forwarding; public dev delivery and component APIs. No local agent or legacy Cypher service is monitored.'}
+        await asyncio.to_thread(self.history.save,snapshot,now)
+        self.current=snapshot;self.last_cycle=now;self.last_error=None
+
     async def collect(self):
+        if getattr(self.settings,'ec2_native_url',''):
+            return await self.collect_ec2()
         token = {'Authorization':'Bearer '+self.settings.agent_token} if self.settings.agent_token else {}
         agent, results, frontend, gateway, replica_a, replica_b, functional, dev_frontend, dev_qtl, dev_data = await asyncio.gather(
             self.service('agent',self.settings.agent_url,2,token),self.service('results',self.settings.results_url,1,{}),

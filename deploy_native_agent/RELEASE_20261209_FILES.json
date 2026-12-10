@@ -34,14 +34,16 @@
     "deploy_native_agent/source/native/simple_agent/openai_formatter.py": "0528c7170a68efdcbdcf2edb16d2c6db4f743c700fdd51f4429b189371c80bf2",
     "deploy_native_agent/source/native/simple_agent/workflow.py": "42dcab627a116a5d4ad6288d6ba86d70f20450ad788edcb5cb9e4072bb77002e",
     "deploy_native_agent/source/native/tests_schema/test_contract.py": "2ae1853ffd0b8169e86014b570d9f748fceb55bfcbb0a13da77851d0fa0e957c",
-    "pankgraph_health/collector.py": "313ffa83ae54c35bd228ba8bf5404e61994aada7e533ff3186a800c8e9f9aeea",
-    "pankgraph_health/settings.py": "102e447204cc0ea516853bbada121fba65d657d9a5b77ce789ab2dbc9c57ce38",
+    "pankgraph_health/collector.py": "6858315cf1fc59214d78a181bae6b37ddc2c70040b83232bc7cedd68b96dbb86",
+    "pankgraph_health/settings.py": "35134443c1ebabbe955f4d620d93a51be3d57f50296e7d774668f7bc847190e0",
     "tests_health/test_cypher_endpoints.py": "3617ee51c9efe516de50e88b073e7f1c59d18e91674a26aab6c2a838f0dcf155",
     "deploy_native_agent/source/native/release_dispatch.py": "335e641ab2a8138634a5394701f7397c30ab353875645b922642e04a539afabd",
-    "deploy_native_agent/source/native/simple_agent/formatter_budget.py": "c91ff3f3b97e163c8726b3be456160aae2cd7fa24b18c5059c01d9530918144c",
+    "deploy_native_agent/source/native/simple_agent/formatter_budget.py": "262ce5d3437c5dd7c588a50fcb09a495a73c0856921d0b1484ff0f9d78e62594",
     "deploy_native_agent/source/native/simple_agent/transport.py": "aa1e349101e31aa5bf8ee5603e7f1204ce812e28c7346968d5474b4fb43cd3d5",
     "deploy_native_agent/source/gateway_results/ec2_gateway.py": "368290d8569d28f9fb75b1509c53107c10acb482d85a73a1ae095f7390ee5279",
     "deploy_native_agent/source/native/release_api.py": "0b98a3699b7741b18da6398bd8f011c0595cf36bb94d4f18b7297ada79d7cf59",
-    "deploy_native_agent/source/native/tests_schema/test_release_dispatch_no_legacy.py": "3df149b5acc11610b11c24b8f13197ff886b95e051c8aedcaee1d39403b9032b"
+    "deploy_native_agent/source/native/tests_schema/test_release_dispatch_no_legacy.py": "3df149b5acc11610b11c24b8f13197ff886b95e051c8aedcaee1d39403b9032b",
+    "deploy_native_agent/source/native/tests_schema/test_combined_api_budget.py": "ade4dfbf39011c9f55dd4d36087840efdeda574f3fdf82ad9068da5f1539bbe9",
+    "tests_health/test_ec2_targets.py": "e3191d6e46d9a8cad85970aaa3787a0ce5be95754d83742d46ce10855e5fc023"
   }
 }
