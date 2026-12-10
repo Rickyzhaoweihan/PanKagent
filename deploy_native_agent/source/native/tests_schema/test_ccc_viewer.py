@@ -38,3 +38,5 @@ for mutation in ['foreign','partial','missing','conflict']:
 r={'evidence_reads':[{'ref':ref,'table_id':'ccc_contexts','request':{'filters':{'sender_cell_id':'WRONG'}},'response':result['linked_evidence'][0]['pages']['ccc_contexts']}]}
 assert project(r)['ccc_cell_type_scope']  # query parameters never choose the cell
 print('CCC recorded-evidence projection: unique, unscoped, ambiguous, partial, ownership and immutable-input checks passed')
+
+assert m.public_ccc_names({'answer': 'PanKbase’s M5 LIANA+ analysis', 'data_version':'M5'}) == {'answer':'PanKbase CCC LIANA+ analysis','data_version':'CCC'}

@@ -106,7 +106,7 @@ def public_ccc_names(value, key=''):
         return value
     if key == 'data_version' and value == 'M5':
         return 'CCC'
-    for old, new in [('PanKbase M5', 'PanKbase CCC'), ('JP_CCC:M5:', 'PanKbase_CCC:'),
+    for old, new in [('PanKbase M5', 'PanKbase CCC'), ('PanKbase’s M5', 'PanKbase CCC'), ("PanKbase's M5", 'PanKbase CCC'), ('JP_CCC:M5:', 'PanKbase_CCC:'),
                      ('ccc_m5_', 'pankbase_ccc_'), ('ccc_M5_', 'pankbase_ccc_'),
                      ('HPAP_M5_ND', 'HPAP_ND'), ('CCC_M5', 'PanKbase_CCC')]:
         value = value.replace(old, new)
