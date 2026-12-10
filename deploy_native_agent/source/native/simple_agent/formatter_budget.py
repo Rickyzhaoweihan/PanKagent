@@ -3,7 +3,7 @@ import json,sqlite3,uuid,os
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
-ROOT=Path('/db/pankagent-vnext-private/operations/formatter-budget-20261105')
+ROOT=Path(os.environ.get('SIMPLE_AGENT_FORMATTER_BUDGET_DIR','/db/pankagent-vnext-private/operations/formatter-budget-20261105'))
 def db():
  ROOT.mkdir(mode=0o700,parents=True,exist_ok=True)
  c=sqlite3.connect(ROOT/'usage.sqlite3',timeout=15)

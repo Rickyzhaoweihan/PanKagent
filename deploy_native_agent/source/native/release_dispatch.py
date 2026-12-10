@@ -23,6 +23,8 @@ class ReleaseDispatch:
     async def __call__(self, scope, receive, send):
         if scope['type'] != 'http':
             return await self.app(scope, receive, send)
+        if self.legacy is None:
+            return await self.current(scope, receive, send)
         chunks = []
         while True:
             item = await receive()

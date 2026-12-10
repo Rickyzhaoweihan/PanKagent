@@ -1,9 +1,10 @@
 """Bounded read-only adapter for the documented functional-data API."""
 import math
+import os
 import time
 from urllib.parse import urlencode
 
-BASE = 'https://functional.pankgraph.org'
+BASE = os.environ.get('PANK_RESULTS_FUNCTIONAL_URL', 'https://functional.pankgraph.org').rstrip('/')
 VERSION = 'functional-adapter-3'
 FILTERS = {'disease','sex','center','race','age_min','age_max','bmi_min','bmi_max'}
 TRACES = {'ins_ieq','ins_content','gcg_ieq','gcg_content'}

@@ -15,7 +15,7 @@ MODEL_SOURCE = r'''
 import json,shlex,urllib.request,time,os
 from pathlib import Path
 env={}
-for line in Path('/var/local/serviceuser/.config/pankagent-vnext/runtime.env').read_text().splitlines():
+for line in Path(os.environ.get('SIMPLE_AGENT_ENV_FILE', '/var/local/serviceuser/.config/pankagent-vnext/runtime.env')).read_text().splitlines():
     if '=' in line and not line.lstrip().startswith('#'):
         key,value=line.split('=',1); words=shlex.split(value);env[key]=words[0] if words else ''
 req=urllib.request.Request('https://api.anthropic.com/v1/messages',data=json.dumps(REQUEST).encode(),

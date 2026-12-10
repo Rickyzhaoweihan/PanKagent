@@ -1,5 +1,6 @@
 """Independent evidence-only formatter; query planning remains on Qwen."""
 import inspect
+import os
 import json
 import shlex
 import sys
@@ -10,13 +11,13 @@ import httpx
 from .formatter import evidence_input, FormatterFailure
 
 MODEL = 'gpt-6.1-sol'
-RELEASE = Path('/var/local/serviceuser/projects/pankgraph-demo/releases/20261014-communication-v1-staged-v3/backend')
+RELEASE = Path(os.environ.get('SIMPLE_AGENT_FEATURE_RELEASE', '/var/local/serviceuser/projects/pankgraph-demo/releases/20261014-communication-v1-staged-v3/backend'))
 
 async def format_final(question, result, release, on_delta=None):
     # Reuse the versioned interpretation/style contract, without instantiating
     # the legacy model gateway or sending the query agent's generated answer.
     sys.path.insert(0, str(RELEASE)) if str(RELEASE) not in sys.path else None
-    if result.get('context_identity', {}).get('prompt_version') in ('schema-agent-v1', 'model-owned-v2', 'model-owned-v3', 'model-owned-v4'):
+    if result.get('context_identity', {}).get('prompt_version') in ('schema-agent-v1', 'model-owned-v2', 'model-owned-v3', 'model-owned-v4', 'model-owned-v5'):
         from pankagent_query.formatting import prepare, PassThrough
         prepared = prepare(question, result, release)
         scope = PassThrough()
@@ -29,7 +30,7 @@ async def format_final(question, result, release, on_delta=None):
         prepared = ClaudeGateway.prepare_answer(SimpleNamespace(answer_router=AnswerSkillRouter()), question, evidence)
         scope = ScopeTextFilter(evidence)
     env = {}
-    for line in Path('/var/local/serviceuser/.config/pankagent-vnext/runtime.env').read_text().splitlines():
+    for line in Path(os.environ.get('SIMPLE_AGENT_ENV_FILE', '/var/local/serviceuser/.config/pankagent-vnext/runtime.env')).read_text().splitlines():
         if '=' in line and not line.lstrip().startswith('#'):
             key, value = line.split('=', 1)
             words = shlex.split(value)
@@ -38,7 +39,7 @@ async def format_final(question, result, release, on_delta=None):
     if not key:
         raise FormatterFailure('OpenAI formatter credential is not configured', {})
     body = json.loads(prepared.body)
-    if result.get('context_identity', {}).get('prompt_version') not in ('schema-agent-v1', 'model-owned-v2', 'model-owned-v3', 'model-owned-v4'):
+    if result.get('context_identity', {}).get('prompt_version') not in ('schema-agent-v1', 'model-owned-v2', 'model-owned-v3', 'model-owned-v4', 'model-owned-v5'):
         body['approved_query_handoff'] = {k: result.get(k) for k in (
             'standardized_question', 'metapath', 'cypher', 'parameters',
             'retrieval_status', 'status', 'condition_audit', 'unfulfilled_conditions')}

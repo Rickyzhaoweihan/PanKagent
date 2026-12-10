@@ -5,13 +5,13 @@ import json
 import os
 import sys
 
-DEV_RELEASE = '/var/local/serviceuser/projects/pankgraph-demo/releases/20261014-communication-v1-staged-v3/backend'
+DEV_RELEASE = os.environ.get('SIMPLE_AGENT_FEATURE_RELEASE', '/var/local/serviceuser/projects/pankgraph-demo/releases/20261014-communication-v1-staged-v3/backend')
 REMOTE_COMMAND = 'sudo -n -u serviceuser ' + DEV_RELEASE + '/.venv/bin/python -'
 SOURCE = r'''
 import asyncio,json,os,shlex,sys
 from pathlib import Path
 sys.path.insert(0, REQUEST['release'])
-for line in Path('/var/local/serviceuser/.config/pankagent-vnext/runtime.env').read_text().splitlines():
+for line in Path(os.environ.get('SIMPLE_AGENT_ENV_FILE', '/var/local/serviceuser/.config/pankagent-vnext/runtime.env')).read_text().splitlines():
     if '=' in line and not line.lstrip().startswith('#'):
         key,value=line.split('=',1);words=shlex.split(value);os.environ[key]=words[0] if words else ''
 
@@ -49,7 +49,7 @@ async def main():
         os.environ['PANK_RESULTS_STATE_DIR']=REQUEST.get('results_state_dir', '/var/local/serviceuser/.local/state/pankgraph-results')
         if REQUEST.get('results_public_path'):
             os.environ['PANK_RESULTS_PUBLIC_PATH']=REQUEST['results_public_path']
-        os.environ['PANK_RESULTS_DBSNP_COMMAND']='/var/local/serviceuser/.local/bin/dbsnp-query'
+        os.environ.setdefault('PANK_RESULTS_DBSNP_COMMAND','/var/local/serviceuser/.local/bin/dbsnp-query')
         settings=ResultsSettings()
         layout=LayoutService(max_nodes=settings.display_nodes,timeout_seconds=settings.layout_timeout)
         resources=ResourceManager(settings.state_dir/'resources',CoordinateLookup(settings.dbsnp_command),public_base=settings.public_path+'/api/resources',settings=settings)
