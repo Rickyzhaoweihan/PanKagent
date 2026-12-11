@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 TERMINAL = {'completed', 'partial', 'failed', 'cancelled', 'superseded', 'interrupted'}
+STREAM_SAVE_INTERVAL_SECONDS = 2.0
 
 class Workflow:
     def __init__(self, runner, directory, formatter=None, literature=None, presentation=None, graph_release=None):
@@ -21,6 +22,7 @@ class Workflow:
         self.literature, self.presentation, self.graph_release = literature, presentation, graph_release
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.runs, self.tasks, self.clocks, self.presentations = {}, {}, {}, {}
+        self._last_saved = {}
         self.gate = asyncio.Lock()
         # Model phases end only when the model finishes or the user cancels.
         self.enrichment_seconds = None
@@ -59,6 +61,7 @@ class Workflow:
         parent_fd = os.open(p.parent, os.O_RDONLY)
         try: os.fsync(parent_fd)
         finally: os.close(parent_fd)
+        self._last_saved[run['run_id']] = time.monotonic()
 
     def save_request(self, record):
         p = self.requests_directory / (record['request_id'] + '.json')
@@ -177,7 +180,13 @@ class Workflow:
         run['elapsed_ms'] = self.elapsed(run)
         run['event_sequence'] = seq
         run['_events'].append(dict(seq=seq, run_id=run['run_id'], graph_revision=run.get('graph_revision', 0), queue_elapsed_ms=self.queue_elapsed(run), type=kind, status=run['status'], stage=run['stage'], elapsed_ms=run['elapsed_ms'], payload=payload))
-        self.save(run)
+        # SSE reads every event from memory. Checkpoint transient updates together;
+        # final answers, status changes and explicit saves remain durable immediately.
+        transient = kind == 'heartbeat' or (kind == 'graph_answer' and payload.get('delta') is True)
+        last_saved = self._last_saved.get(run['run_id'])
+        if (not transient or run['status'] in TERMINAL or last_saved is None
+                or time.monotonic() - last_saved >= STREAM_SAVE_INTERVAL_SECONDS):
+            self.save(run)
 
     def get(self, identity):
         run = next((r for r in self.runs.values() if identity in (r['run_id'], r['plan_id'])), None)
