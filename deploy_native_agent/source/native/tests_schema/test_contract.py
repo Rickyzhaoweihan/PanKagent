@@ -100,11 +100,11 @@ class Contract(unittest.IsolatedAsyncioTestCase):
    async def _fulltext(self,*args):return {'rows':[{'element_id':'1','labels':['Parent','Child'],'properties':{'id':'x','name':'Concept'}},{'element_id':'2','labels':['Parent','Other'],'properties':{'id':'y','name':'Concept'}}]}
   r=await resolve(Index(),{'text':'Concept','label':'Child','search_roles':{l:{'identifiers':['id'],'names':['name'],'aliases':[]} for l in ['Parent','Child']},'node_variants':{'child':{'label_sets':{'Parent;Child':1}}}})
   self.assertEqual([c['properties']['id'] for c in r['candidates']],['x']);self.assertTrue(r['search_attempts'])
- async def test_stale_history_drops_query_context(self):
+ async def test_stale_history_preserves_conversation_but_drops_query_context(self):
   t=Transport([query(),select(),finish()])
   await Agent(self.pack,t).run('original scope',history=[{'question':'previous user text','metapath':{'old':'type'},'answer':'old claims','context_identity':{'schema_hash':'old'}}])
   message=next(args['messages'][0] for action,args in t.calls if action=='model')
-  self.assertIn('previous user text',message['content']);self.assertNotIn('old claims',message['content']);self.assertNotIn('metapath',message['content'])
+  self.assertIn('previous user text',message['content']);self.assertIn('old claims',message['content']);self.assertIn('historical_conversation_only',message['content']);self.assertNotIn('metapath',message['content'])
  def test_ambiguous_name_allows_model_selection(self):
   ctx=[{'tool':'resolve_entity','input':{'text':'Alpha'},'output':{'candidates':[{'labels':['Object'],'properties':{'id':x,'name':'Alpha'}} for x in ['a','b']]}}]
   validate_bindings(PACK,pattern(),ctx)

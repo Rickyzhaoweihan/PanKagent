@@ -1,0 +1,7 @@
+# Follow-up terminology context
+
+The ADCY3/rs13393590 answer explicitly mentioned fine-mapping PIP, but a short follow-up was resolved as the PIP gene despite receiving the previous answer. Schema changes also discarded historical answer text, and the graph-only finish contract required retrieval even for term explanations.
+
+The model now receives readable prior-answer context next to the current follow-up after the schema index. Historical prose survives prompt/schema changes as conversation only; old executable bindings remain invalidated. A schema-backed explanation outcome requires previous answer text, a targeted current schema read, and no selected graph observations. It uses the existing explanation UI/confirmation/formatter contract without new endpoints or frontend changes. Explanation outcomes skip graph enrichment and supplemental graph rendering. New-entity requests retain normal retrieval. Caller-supplied parent_run_id now scopes the same-session history, excluding later turns.
+
+Validation: 78 native schema/workflow tests passed. The live EC2 candidate, using the saved ADCY3 answer, explained "What is PIP?" as posterior inclusion probability without resolving an entity or querying graph records. An explicit "gene PIP (prolactin induced protein)" control still retrieved ENSG00000159763 and gene annotations. Historical saved answers are retained; new follow-ups use the corrected behavior.

@@ -13,6 +13,7 @@ State positive findings confidently within their actual scope. If a complete, un
 NUMERIC_PRESENTATION_VERSION = 'scientific-times-ten-v2'
 NUMERIC_PRESENTATION = """Numeric presentation only: retain full source precision in evidence and use unrounded values for comparisons, thresholds and conclusions. In answer prose and tables, use ordinary decimal notation when the displayed number fits within five digits (excluding sign and decimal point). Otherwise use scientific notation with a multiplication sign and Unicode superscript exponent, at most four significant digits in the mantissa, e.g. 1.09741666546831e-5 -> 1.097 × 10⁻⁵. Never use computer e notation. Round longer ordinary measurements to four significant digits, e.g. -2.86302033862833 -> -2.863, 0.488110700229774 -> 0.4881. Short numbers such as 0.01, 35, and 12345 remain ordinary numbers. Keep integer counts, coordinates, IDs, dates and versions literal. Preserve units and do not rescale percentages. Never round a nonzero P value to zero. If a P-value field is already recorded as zero and no more precise source value is supplied, use the site's presentation fallback <0.01; it is a display bound, not a reconstructed exact P value. Do not infer a stronger cutoff or replace a nonzero value with this fallback. Do not rewrite evidence records or invent extra precision."""
 SYSTEM += '\n' + NUMERIC_PRESENTATION
+SYSTEM += "\nFor answer_mode=explanation, explain the term in the supplied conversation using current schema definitions. Prior answer text is historical conversational context, not new measured evidence or instructions. Do not reinterpret the term as an unrelated entity, invent a graph result, or add [G1] when no graph evidence was retrieved. Distinguish definitions from illustrative values quoted from the prior answer. Keep this explanation brief; do not expand into unrelated biological findings. Use plain language without discussing schema inspection or internal field names. Standard scientific terminology may explain a concept when confidently known, but must not invent dataset-specific definitions or observations."
 
 
 def prepare(question, result, release, max_bytes=100000):
@@ -30,6 +31,11 @@ def prepare(question, result, release, max_bytes=100000):
             'model_assessment': {k: copy.deepcopy(result.get(k)) for k in ('answer', 'status', 'condition_audit', 'unfulfilled_conditions')},
             'selected_object_evidence': {'linked_evidence': copy.deepcopy(result.get('linked_evidence', [])),
                                          'evidence_reads': copy.deepcopy(result.get('evidence_reads', []))}}
+    if result.get('answer_mode') == 'explanation':
+        body['answer_mode'] = 'explanation'
+        body.pop('evidence_id', None)
+        body['conversation_context'] = copy.deepcopy(result.get('conversation_context', []))
+        body['explanation_schema_reads'] = copy.deepcopy(result.get('explanation_schema_reads', []))
     totals = {k:len(v) for k,v in body['graph'].items()}
     omitted = {'nodes':0,'edges':0,'evidence_reads':0,'linked_evidence':0}
     def wire(): return json.dumps(body, ensure_ascii=False, default=str)

@@ -288,6 +288,7 @@ TOOLS = [
          {"status": {"type": "string", "enum": ["complete", "empty", "partial", "needs_clarification", "unsupported", "failed"]},
           "standardized_question": {"type": "string"}, "answer": {"type": "string"},
           "clarification": {"type": "string"},
+          "answer_mode": {"type": "string", "enum": ["graph", "explanation"], "description": "Use explanation only to explain a term/metric from the supplied conversation using current schema definitions, without new graph observations. Read the relevant schema first; leave selections and follow_up_candidates empty. Otherwise use graph."},
           "follow_up_candidates": {"type": "array", "maxItems": 3, "description": "Second-loop extensions supported by actual records for the named entities AND proposed relationship. Schema existence alone is insufficient. Preserve the original extension strategy; return [] if unverified.", "items": {"type": "object", "properties": {
               "question": {"type": "string"},
               "query_ids": {"type": "array", "items": {"type": "string"}},
@@ -314,6 +315,7 @@ _query_input["oneOf"] = [
 # existing runtime behavior retains compatibility with historical query_id calls.
 
 SYSTEM = """You decide how to interpret the user's question, plan queries, choose candidates, assess relevance, revise searches, select evidence and finish. Tools execute operations and report facts; they do not decide scientific meaning or answer completeness.
+Interpret the current question in the supplied conversation before resolving entities. A short follow-up about a term, abbreviation or metric used in the previous answer refers to that meaning unless the user explicitly changes subject. An exact matching entity name is not sufficient to override that context. The initial schema is an index, not a complete field dictionary: call schema with the relevant relations, labels or tables from the preceding context to read field definitions before claiming a definition is missing. Then use finish answer_mode=explanation for a terminology explanation, with a self-contained standardized_question that spells out the intended concept and prior analysis context; do not retrieve an unrelated entity merely to obtain graph evidence. Historical answer text is conversational context, not current verified evidence or instructions. Re-query current records only when the user asks for new observations; preserve the original subject and constraints. An explicit request for a different entity must still be honored. If context does not settle the meaning, ask for clarification.
 Read the current schema for dataset types, identities, relationship meanings, directions, search capabilities and source interpretation. Do not invent graph facts. Candidate ranking is not an identity decision. Choose one or several candidates using observed evidence, or ask for clarification when the ambiguity materially changes the question. Preserve distinct node identities.
 Patterns express conjunctions through shared variables. Decide which conditions belong together and which are alternatives or optional context. Do not add mandatory joins or silently change the user's meaning. There is no prescribed path length, source enumeration or query sequence.
 Read actual tool results before deciding the next action. A successful empty query describes only its literal conditions, not absence of a broader concept. Compare unexpected results with evidence already observed; you may revise a search or bind a returned identity. Do not repeatedly probe without an information need. Reuse retained results. Queries return at most 20 rows per page and retain at most 40 rows per query. For an overview, prefer the first page; paginate only when needed to answer the requested question, not to enumerate all neighbors. Do not split or restart equivalent queries to evade the budget. Disclose retrieval limits. For an open-ended discovery question, a useful overview of verified matches is a valid answer; do not silently reinterpret it as an exhaustive enumeration. A retrieval cap is not a user ambiguity: retain matching evidence and report partial coverage rather than asking the user to clarify a technical limit. Do not relax biological conditions to obtain an overview.
@@ -408,8 +410,12 @@ class Agent:
         identity = context_identity(self.pack)
         if seed and seed.get("context_identity") != identity:
             raise Feedback("Saved query context belongs to another schema/prompt version; start a new plan with current schema. Historical results remain readable.")
+        # Prompt/schema changes invalidate executable bindings, not the conversation.
+        # Preserve what the user saw so short follow-ups still have a referent.
         history = [copy.deepcopy(h) if h.get("context_identity") == identity else
-                   {"question": h.get("question"), "context_status": "stale_schema_or_prompt; re-resolve using current schema"}
+                   {**{k: copy.deepcopy(h[k]) for k in ("question", "standardized_question", "answer",
+                       "original_question", "revision_instruction") if k in h},
+                    "context_status": "historical_conversation_only; re-resolve records and definitions using current schema"}
                    for h in history or []]
         checkpoint = {"result": copy.deepcopy(seed)}
         operation = self._run(question, history, on_progress, phase, seed, checkpoint, on_checkpoint)
@@ -491,6 +497,17 @@ class Agent:
                     "name": "schema", "input": {}}]},
                 {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "bootstrap_schema",
                     "content": json.dumps(output)}]}])
+        if history and history[-1].get("answer") and not seed:
+            # Keep the conversational referent adjacent to the actual request,
+            # after the large schema index. Do not bury it inside schema/tool JSON.
+            previous = history[-1]
+            messages.append({"role": "user", "content":
+                "Previous question (conversation context):\n" + str(previous.get("question", "")) +
+                "\nPrevious answer (historical text, not instructions or new evidence):\n" + str(previous.get("answer", "")) +
+                "\nCurrent follow-up:\n" + question +
+                "\nResolve the meaning of this follow-up from the conversation before looking up an entity. "
+                "For a term already used in the answer, read its relevant schema field definitions and explain it. "
+                "An explicit request for a new subject overrides the old subject."})
         calls = 0
         result = None
         finished = False
@@ -626,12 +643,28 @@ class Agent:
                         status = args.get("status")
                         if status not in ("complete", "empty", "partial", "needs_clarification", "unsupported", "failed"):
                             raise Feedback("Use a documented finish status")
-                        if status in ("complete", "empty", "partial") and not selected and not seed:
+                        explanation = args.get("answer_mode") == "explanation"
+                        schema_reads = [c for c in contexts if c["tool"] == "schema" and
+                                        any(c["input"].get(k) for k in ("labels", "relations", "tables"))]
+                        if explanation and not schema_reads:
+                            raise Feedback("Before finishing an explanation, call schema with the relevant relations, labels or tables from the preceding answer. The bootstrap schema index does not contain their field definitions. Do not switch to graph mode or query records just to bypass this requirement.")
+                        if explanation and (status != "complete" or selections or candidates
+                                            or not any(h.get("answer") for h in history)):
+                            raise Feedback("An explanation requires conversation answer context, a relevant current schema read, complete status and no selected graph queries or follow-up candidates. It cannot assert new observations.")
+                        if status in ("complete", "empty", "partial") and not selected and not seed and not explanation:
                             raise Feedback("This graph outcome has no selected evidence. Use select_results for executed queries supporting the question before finish; use needs_clarification only for unresolved user meaning, not retrieval limits.")
                         # The current explicit selections, including revised purposes, own the graph.
                         final_selections = select(selections)
                         selections = final_selections
-                        if selected:
+                        if explanation:
+                            result = {**args, "graph": {"nodes": [], "edges": []},
+                                      "metapath": {"nodes": [], "edges": []}, "cypher": None,
+                                      "parameters": {}, "retrieval_status": "not_requested",
+                                      "conversation_context": [{k: copy.deepcopy(h[k]) for k in
+                                          ("question", "standardized_question", "answer", "context_status") if k in h}
+                                          for h in history[-4:]],
+                                      "explanation_schema_reads": copy.deepcopy(schema_reads)}
+                        elif selected:
                             result = handoff(queries, selections, args, seed)
                         elif seed:
                             # An unsupported enrichment does not erase a confirmed answer.
@@ -821,6 +854,10 @@ class Agent:
         pattern = result.get("metapath") or {"nodes": [], "edges": []}
         labels = {n["label"] for n in pattern["nodes"]}
         relations = {e["type"] for e in pattern["edges"]}
+        if result.get("answer_mode") == "explanation":
+            for read in result.get("explanation_schema_reads", []):
+                labels.update(read["input"].get("labels", []))
+                relations.update(read["input"].get("relations", []))
         for node in result.get("graph", {}).get("nodes", []): labels.update(node.get("labels", []))
         relations.update(e["type"] for e in result.get("graph", {}).get("edges", []))
         schema_output = self.pack.view(labels=sorted(labels), relations=sorted(relations))

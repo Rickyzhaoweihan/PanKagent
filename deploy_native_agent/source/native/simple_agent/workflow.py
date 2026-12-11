@@ -279,6 +279,11 @@ class Workflow:
             run['plan'] = dict(cypher=result.get('cypher'), parameters=result.get('parameters'), metapath=result.get('metapath'), original_question=run['question'], interpreted_question=result.get('standardized_question', run['question']),
                 steps=[dict(id='graph', title='Retrieve the requested nodes and relationships', rationale='One agent-composed graph query, checked against schema and development data.', semantic_summary=summary, semantic_issues=issues, resolved_entities=[])], literature=run['_include_literature'],
                 literature_intent={'included': run['_include_literature'], 'summary': 'After confirmation, retrieve independent HIRN and GLKB literature context.' if run['_include_literature'] else 'Graph evidence only.'})
+            if result.get('answer_mode') == 'explanation':
+                run['plan'].update(answer_mode='explanation', steps=[dict(id='explanation',
+                    title='Explain the term in the previous answer',
+                    rationale='Use the current data definitions and the preceding answer.',
+                    semantic_summary='Explain the requested concept in context; no new graph query is required.')])
             if not eligible:
                 run['plan']['clarification'] = result.get('clarification') or result.get('answer') or 'No executable graph plan is ready.'
             revision = self.commit_graph(run, result, 'preview')
@@ -335,9 +340,14 @@ class Workflow:
                 started = time.monotonic()
                 run['_active_since'] = time.time()
                 run['queue_elapsed_ms'] += int(1000 * (time.time() - run['_queued_at']))
-                result = await self.runner(run['question'], run['_history'],
-                    lambda stage: self.progress(run, stage), phase='enrich', seed=run['_approved_result'],
-                    on_checkpoint=checkpoint)
+                if run['_approved_result'].get('answer_mode') == 'explanation':
+                    # No graph expansion is needed for a definition already read from schema.
+                    result = copy.deepcopy(run['_approved_result'])
+                    result['enrichment'] = {'status': 'not_requested'}
+                else:
+                    result = await self.runner(run['question'], run['_history'],
+                        lambda stage: self.progress(run, stage), phase='enrich', seed=run['_approved_result'],
+                        on_checkpoint=checkpoint)
                 checkpoint(result)
         except asyncio.CancelledError:
             return
@@ -560,6 +570,9 @@ class Workflow:
         revision = value['graph_revision']
         key = value['result_id'] + ':' + str(revision)
         run = self.get(identity)
+        if run.get('plan', {}).get('answer_mode') == 'explanation':
+            value['component_status']['resources'] = 'not_requested'
+            return value
         if self.presentation and key not in self.presentations and f'{phase}:{revision}' not in run.get('_presentation', {}) and not (revision == 0 and phase in run.get('_presentation', {})) and not run.get('_cancel_requested') and run['status'] not in ('cancelled', 'interrupted', 'superseded'):
             self.presentations[key] = asyncio.create_task(self.prepare_presentation(run, phase, revision))
         return value
@@ -593,11 +606,19 @@ def router(workflow):
     @api.post('/agent/v2/plans', status_code=202)
     async def create(body: dict):
         session = body.get('session_id')
+        parent = workflow.get(body['parent_run_id']) if body.get('parent_run_id') else None
+        if parent and (parent['session_id'] != session or not parent.get('_confirmed')):
+            raise HTTPException(422, 'Follow-up parent must be a confirmed run in this session')
+        previous = sorted((r for r in workflow.runs.values() if session and r['session_id'] == session
+                           and r.get('_confirmed') and r.get('graph_answer')),
+                          key=lambda r: r.get('_queued_at', 0))
+        if parent:
+            previous = previous[:next((i + 1 for i, r in enumerate(previous) if r['run_id'] == parent['run_id']), 0)]
         history = [{'question': r['question'], 'standardized_question': r['plan']['interpreted_question'],
                     'metapath': r['_result'].get('metapath'), 'answer': r.get('graph_answer'),
                     'context_identity': r['_result'].get('context_identity')}
-                   for r in workflow.runs.values() if session and r['session_id'] == session and r.get('_confirmed')]
-        return workflow.create(body.get('question'), session, history if body.get('include_context', True) else [], body.get('include_literature'), body.get('request_id'), {k: body.get(k) for k in ('question', 'session_id', 'include_context', 'include_literature')})
+                   for r in previous[-4:]]
+        return workflow.create(body.get('question'), session, history if body.get('include_context', True) else [], body.get('include_literature'), body.get('request_id'), {k: body.get(k) for k in ('question', 'session_id', 'parent_run_id', 'include_context', 'include_literature')})
     @api.get('/agent/v2/requests/{request_id}')
     async def read_request(request_id: str):
         return workflow.request_record(request_id)
