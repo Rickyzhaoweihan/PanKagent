@@ -66,3 +66,19 @@ Formatter hashes are unchanged from the preceding rollout. To roll back this
 increment only, the host directory is `/var/lib/pank-agent/coloc1213b` and
 the script is `colocdeployb.py` with the same site and rollback arguments.
 Always check which increment is active before a rollback.
+
+### Paired molecular and GWAS verification
+
+For each colocalization comparison, request both recorded molecular and trait
+lead memberships. Selected results now show missing variant/endpoint/signal
+combinations to the model. One reminder at enrichment finish allows retrieval
+or explicit disclosure of gaps. The agent still chooses queries and evidence.
+The reminder recognizes rsIDs and the PanKbase credible set ID convention.
+It cannot guarantee coverage of missing source data or all variant formats.
+
+Active query core on both hosts
+`90ef053ff71d1fefede8335de0115a0dc844d77ce5b4049360cb833162dec42f`.
+Rollback from /var/lib/pank-agent/both1213 with bothdeploy.py and the site
+argument followed by rollback. Dev then has the prompt-only stage, reversible
+from /var/lib/pank-agent/paired1213 with paireddeploy.py dev rollback.
+Check active paths and idle state before rollback. Rewarm after restart.
