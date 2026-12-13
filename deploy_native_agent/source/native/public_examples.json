@@ -1,0 +1,13 @@
+[
+  "Which variants are linked to CFTR splicing in the pancreas?",
+  "For ADCY3, does the T1D-associated GWAS signal rs13393590 colocalize with ADCY3 molecular QTL evidence?",
+  "Which pancreatic cell types express CFTR?",
+  "How does INS expression differ between ND and T1D beta cells?",
+  "Is HLA-DRA mainly detected in immune cells, or does it also appear in pancreatic epithelial/endocrine compartments?",
+  "Is PLEKHM1 a T1D effector gene or key marker gene in pancreatic cell types?",
+  "Does ADCY3 connect to signaling pathways that may be relevant to endocrine or immune regulation?",
+  "For HLA-DRA, does PanKgraph support an immune antigen-presentation use case more strongly than a beta-cell intrinsic use case?",
+  "What pathways and interaction partners connect HLA-DRA to antigen presentation in T1D?",
+  "Does the T1D GWAS signal near PLEKHM1 colocalize with a QTL signal for PLEKHM1?",
+  "For CFTR, does the T1D GWAS signal colocalize with a pancreas splicing QTL?"
+]

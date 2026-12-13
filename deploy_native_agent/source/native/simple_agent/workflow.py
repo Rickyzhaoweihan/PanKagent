@@ -23,6 +23,11 @@ class Workflow:
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.runs, self.tasks, self.clocks, self.presentations = {}, {}, {}, {}
         self._last_saved = {}
+        # Per-process only. A deployment or restart always starts cold.
+        examples = os.environ.get('PANK_NATIVE_CACHE_EXAMPLES')
+        self.cache_questions = set(json.loads(Path(examples).read_text())) if examples else set()
+        self.answer_cache = {}
+        self.cache_ttl = 86400
         concurrency = int(os.environ.get('PANK_NATIVE_RETRIEVAL_CONCURRENCY', '1'))
         if not 1 <= concurrency <= 8:
             raise ValueError('PANK_NATIVE_RETRIEVAL_CONCURRENCY must be between 1 and 8')
@@ -205,6 +210,40 @@ class Workflow:
         from .ccc_viewer import public_ccc_names
         return public_ccc_names(copy.deepcopy({**{k: v for k, v in run.items() if not k.startswith('_')}, 'elapsed_ms': self.elapsed(run), 'queue_elapsed_ms': self.queue_elapsed(run)}))
 
+    def cache_key(self, run):
+        if not run.get('_public_example') or run.get('_history') or not self.graph_release:
+            return None
+        question = ' '.join(run['question'].split())
+        if question not in self.cache_questions:
+            return None
+        return (question, self.graph_release, json.dumps(getattr(self, 'context_identity', None),
+                sort_keys=True), run['_include_literature'])
+
+    def cached_answer(self, run):
+        key = self.cache_key(run)
+        entry = self.answer_cache.get(key)
+        if not entry or entry[0] <= time.monotonic():
+            return None
+        return self.runs.get(entry[1])
+
+    def remember_answer(self, run):
+        key = self.cache_key(run)
+        if (not key or run.get('_cache_preview') or run.get('errors')
+                or run['status'] != 'completed' or not run.get('graph_answer', '').strip()
+                or run.get('kg_release') != self.graph_release):
+            return
+        for result in (run['_approved_result'], run['_result']):
+            if (result.get('status') != 'complete' or result.get('retrieval_status') != 'complete'
+                    or result.get('context_identity') != getattr(self, 'context_identity', None)):
+                return
+        if run['_include_literature']:
+            sources = run.get('literature', {}).get('sources') or {}
+            if any((sources.get(name) or {}).get('status') not in ('complete', 'no_evidence')
+                   for name in ('hirn', 'glkb')):
+                return
+        # Reference the existing immutable completion, never copy session state.
+        self.answer_cache[key] = (time.monotonic() + self.cache_ttl, run['run_id'])
+
     def create(self, question, session_id=None, history=None, include_literature=None, request_id=None, intent=None):
         payload = intent or dict(question=question, session_id=session_id, include_literature=include_literature)
         key, digest, previous = self.repeat_request(request_id, payload)
@@ -219,6 +258,8 @@ class Workflow:
                    status='queued', stage='queued', event_sequence=0, elapsed_ms=0, _elapsed_before=0, _active_since=None, _queued_at=time.time(), queue_elapsed_ms=0, _events=[], _history=history or [],
                    _include_literature=self.literature is not None if include_literature is None else bool(include_literature))
         run['_literature_override'] = include_literature
+        if self.cache_questions and not history and not (intent or {}).get('parent_run_id') and not (intent or {}).get('revision_of'):
+            run['_public_example'] = ' '.join(question.split()) in self.cache_questions
         run['request_id'] = key
         run['_request_hash'] = digest
         self.runs[rid] = run
@@ -263,8 +304,13 @@ class Workflow:
                     return
                 run.update(status='running', stage='planning', _active_since=time.time(), queue_elapsed_ms=int(1000 * (time.time() - run['_queued_at'])))
                 self.event(run, 'progress', {'message': 'Inspecting schema, resolving entities and checking the composed query.'})
-                result = await self.runner(run['question'], run['_history'],
-                    lambda stage: self.progress(run, stage), on_checkpoint=checkpoint)
+                cached = self.cached_answer(run)
+                if cached:
+                    run['_cache_preview'] = cached['run_id']
+                    result = copy.deepcopy(cached['_approved_result'])
+                else:
+                    result = await self.runner(run['question'], run['_history'],
+                        lambda stage: self.progress(run, stage), on_checkpoint=checkpoint)
             if run['status'] in TERMINAL:
                 return
             run['_result'] = result
@@ -352,7 +398,11 @@ class Workflow:
                 started = time.monotonic()
                 run['_active_since'] = time.time()
                 run['queue_elapsed_ms'] += int(1000 * (time.time() - run['_queued_at']))
-                if run['_approved_result'].get('answer_mode') == 'explanation':
+                cached = self.cached_answer(run) if run.get('_cache_preview') else None
+                if cached and cached['run_id'] == run['_cache_preview']:
+                    result = copy.deepcopy(cached['_committed_result'])
+                    run['answer_cache_hit'] = True
+                elif run['_approved_result'].get('answer_mode') == 'explanation':
                     # No graph expansion is needed for a definition already read from schema.
                     result = copy.deepcopy(run['_approved_result'])
                     result['enrichment'] = {'status': 'not_requested'}
@@ -390,9 +440,9 @@ class Workflow:
         run.update(metadata)
         self.event(run, 'graph_step', metadata)
         self.event(run, 'progress', {'message': 'The independent formatting agent is preparing the final output from the selected evidence.'})
-        await self.format(run)
+        await self.format(run, cached if run.get('answer_cache_hit') else None)
 
-    async def format(self, run):
+    async def format(self, run, cached=None):
         try:
             if self.formatter is None:
                 raise RuntimeError('No independent final-output formatter is configured')
@@ -402,7 +452,11 @@ class Workflow:
                     self.event(run, 'graph_answer', {'text': text, 'delta': True})
             kwargs = {'on_delta': on_delta} if 'on_delta' in inspect.signature(self.formatter).parameters else {}
             question = run['question'] if run['_result'].get('context_identity', {}).get('prompt_version') in ('schema-agent-v1', 'model-owned-v2') else run['plan']['interpreted_question']
-            formatted = await asyncio.wait_for(self.formatter(question, run['_result'], **kwargs), 300)
+            if cached:
+                formatted = dict(answer=cached['graph_answer'], model=cached['_formatted'].get('model'),
+                                 elapsed_s=0, usage={})
+            else:
+                formatted = await asyncio.wait_for(self.formatter(question, run['_result'], **kwargs), 300)
             if run['status'] in TERMINAL:
                 return
             run['_formatted'] = formatted
@@ -423,7 +477,11 @@ class Workflow:
                     if kind == 'literature_sources':run['literature'] = payload
                     self.event(run, kind, payload)
                 try:
-                    literature = await asyncio.wait_for(self.literature(run['plan']['interpreted_question'], run['_history'], run['graph_answer'], literature_event), 360)
+                    if cached:
+                        literature = copy.deepcopy(cached['literature'])
+                        literature_event('literature_sources', literature)
+                    else:
+                        literature = await asyncio.wait_for(self.literature(run['plan']['interpreted_question'], run['_history'], run['graph_answer'], literature_event), 360)
                     if run['status'] in TERMINAL: return
                     run['literature'] = literature
                 except asyncio.CancelledError:raise
@@ -436,6 +494,7 @@ class Workflow:
             if run['status'] in TERMINAL: return
             self.pause(run)
             run.update(status='partial' if partial else 'completed', stage='Completed')
+            self.remember_answer(run)
             self.event(run, 'terminal', {'status': run['status']})
         except asyncio.CancelledError:
             return
