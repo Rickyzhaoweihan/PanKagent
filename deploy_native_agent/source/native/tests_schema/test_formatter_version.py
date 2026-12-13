@@ -15,6 +15,9 @@ class FormatterVersion(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn('evidence_id', body)
         prompt = prepared.system[0]['text']
         self.assertNotIn('[G1]', prompt)
+        self.assertIn('Never use numbered graph citations', prompt)
+        self.assertIn('short parenthetical reference', prompt)
+        self.assertIn('name both endpoints', prompt)
         self.assertIn('source and version', prompt)
         self.assertIn('approximate Bayes factor (ABF)', prompt)
 
