@@ -82,3 +82,23 @@ Rollback from /var/lib/pank-agent/both1213 with bothdeploy.py and the site
 argument followed by rollback. Dev then has the prompt-only stage, reversible
 from /var/lib/pank-agent/paired1213 with paireddeploy.py dev rollback.
 Check active paths and idle state before rollback. Rewarm after restart.
+
+### Superseding release · final related-edge check
+
+The selection and model reminders introduced by 0981a4a have been removed.
+The preparation loop, enrichment prompt and formatter match 363982d.
+After enrichment has finished, inspect the selected graph once for explicit
+SIGNAL_COLOC_WITH lead references. Only query missing memberships via the
+existing read-only pattern compiler. Check endpoint, credible set suffix,
+molecular subtype and tissue when recorded. Preserve source IDs and append
+verified records as context through the normal evidence handoff. No recursive
+expansion, model call, blocking failure or eligibility requirement is added.
+Audit events use origin related_edge_check. Limits are 16 distinct lookups,
+20 rows per lookup, 2 seconds each and 5 seconds across the lookup pass.
+Missing annotations, non-rsID leads, unavailable lookups and mismatched
+records can leave gaps. No placeholder edges are created.
+
+Effective native core
+`be72d7b27b5d4711692a144ac82e01fbc3c77d6b68354b3a9dc0a47ec8238758`.
+Rollback from /var/lib/pank-agent/gate1213 via gatedeploy.py with the
+site and rollback arguments, checking idle state and active version first.
