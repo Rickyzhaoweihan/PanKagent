@@ -23,7 +23,10 @@ class Workflow:
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.runs, self.tasks, self.clocks, self.presentations = {}, {}, {}, {}
         self._last_saved = {}
-        self.gate = asyncio.Lock()
+        concurrency = int(os.environ.get('PANK_NATIVE_RETRIEVAL_CONCURRENCY', '1'))
+        if not 1 <= concurrency <= 8:
+            raise ValueError('PANK_NATIVE_RETRIEVAL_CONCURRENCY must be between 1 and 8')
+        self.gate = asyncio.BoundedSemaphore(concurrency)
         # Model phases end only when the model finishes or the user cancels.
         self.enrichment_seconds = None
         self.requests_directory = self.directory / 'requests'
