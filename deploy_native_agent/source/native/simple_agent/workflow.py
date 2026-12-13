@@ -208,7 +208,7 @@ class Workflow:
         if previous:
             return previous
         if sum(r['status'] in ('queued', 'running') for r in self.runs.values()) >= 8:
-            raise HTTPException(429, 'The development agent queue is full')
+            raise HTTPException(429, 'The model is at capacity. Please try again later.')
         if not isinstance(question, str) or not question.strip() or len(question) > 4000:
             raise HTTPException(422, 'A question of 1–4000 characters is required')
         rid, pid = 'simple-qwen-' + uuid.uuid4().hex, 'plan-qwen-' + uuid.uuid4().hex
