@@ -28,3 +28,26 @@ From the native source directory run
 Smoke test with the same example in independent sessions and fresh request IDs.
 Confirm both plans, compare answers and literature, check terminal event replay,
 and verify the new result and evidence belong to the second run.
+
+## Colocalization refresh
+
+The next rollout keeps the workflow and its 24-hour eligibility rules intact.
+It updates both the primary and enrichment system prompt with a check for
+the GWAS side of colocalization, and the formatter with membership versus
+lead interpretation. The general instruction also applies when colocalization
+appears during background retrieval. Prompting does not enforce a graph join.
+Confirm that both the named variant and GWAS lead have their own verified
+membership edges when the source records support them.
+
+Each deployment applies only the prompt additions to its existing native
+release. The effective query core SHA-256 on both hosts is
+`cefbf593bbe8332192e2c9efc0c153d248d562280c8008e2976bb84b5643a406`.
+The effective formatter digests differ because the baseline wording differs.
+
+- dev `37a8113d1f4753143d8d47b4451f209259e022b225900822152631a0b83f3263`
+- production `0b860bdfde5191c2476816db33a7337a3bce88d0b86bc8e56f6cf385ab9fd8db`
+
+The host retains previous configuration and a per-environment rollback at
+`/var/lib/pank-agent/coloc1213/colocdeploy.py`. From that directory, the
+arguments are `dev rollback` or `prod rollback`. Verify the active release
+and idle state first. Restarting either unit clears only its in-memory index.
