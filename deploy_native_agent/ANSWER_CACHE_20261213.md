@@ -102,3 +102,11 @@ Effective native core
 `be72d7b27b5d4711692a144ac82e01fbc3c77d6b68354b3a9dc0a47ec8238758`.
 Rollback from /var/lib/pank-agent/gate1213 via gatedeploy.py with the
 site and rollback arguments, checking idle state and active version first.
+
+### Splice identifier correction
+
+Keep colons inside molecular signal IDs when removing the PanKbase dataset
+prefix. Effective core on both sites is
+`38c5c9817372f90022867b8c7c548b2cf27fd1890c277ab21aed463842f45b00`.
+Rollback this increment from /var/lib/pank-agent/splice1213 with
+splicedeploy.py using the same idle checks and arguments as above.

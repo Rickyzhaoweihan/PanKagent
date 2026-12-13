@@ -25,7 +25,7 @@ class RelatedEdges(unittest.IsolatedAsyncioTestCase):
 
     def response(self, link):
         rel,v,t,_,signal,sub,tissue = link
-        props = dict(credible_set_id='db:'+signal, qtl_type=sub,tissue_name=tissue)
+        props = dict(credible_set_id='PanKbase:test:'+signal, qtl_type=sub,tissue_name=tissue)
         e = dict(id='hit'+v,type=rel,source=v,target=t,properties=props)
         return dict(status='complete',graph=dict(nodes=[dict(id=v),dict(id=t)],edges=[e]))
 
@@ -55,3 +55,10 @@ class RelatedEdges(unittest.IsolatedAsyncioTestCase):
             e['properties'] = {}
         self.assertIs(await self.check_links(),self.result)
         self.agent.transport.call.assert_not_called()
+
+    async def test_splice_id_with_internal_colons(self):
+        link = ('PART_OF_QTL_SIGNAL','rs1','g','Gene','g__chr7:123:456:clu_5__credibleSet2','sQTL','Pancreas')
+        e = self.response(link)['graph']['edges'][0]
+        self.assertTrue(core.matches_link(e, link))
+        e['properties']['credible_set_id'] = e['properties']['credible_set_id'].replace('123:', '999:')
+        self.assertFalse(core.matches_link(e, link))

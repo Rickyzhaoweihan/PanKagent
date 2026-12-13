@@ -132,7 +132,10 @@ def matches_link(edge, link):
     if (edge.get("type"), edge.get("source"), edge.get("target")) != (relation, variant, target):
         return False
     p = edge.get("properties") or {}
-    return (str(p.get("credible_set_id", "")).split(":")[-1].removesuffix("__selected") == signal
+    # Only strip the namespace and dataset. Splice signal IDs contain colons.
+    raw = str(p.get("credible_set_id", "")).removesuffix("__selected")
+    parts = raw.split(":", 2)
+    return ((raw == signal or (len(parts) == 3 and parts[0] == "PanKbase" and parts[2] == signal))
             and (not subtype or p.get("qtl_type") == subtype)
             and (not tissue or p.get("tissue_name") == tissue))
 
