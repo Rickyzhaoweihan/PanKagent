@@ -51,3 +51,18 @@ The host retains previous configuration and a per-environment rollback at
 `/var/lib/pank-agent/coloc1213/colocdeploy.py`. From that directory, the
 arguments are `dev rollback` or `prod rollback`. Verify the active release
 and idle state first. Restarting either unit clears only its in-memory index.
+
+### Background retrieval follow-up
+
+During the first warm-up, CFTR splicing sometimes acquired a coloc edge during
+enrichment without executing a GWAS lookup. The second release repeats the
+verification instruction in enrichment and in the model-facing response when
+a graph query actually returns a coloc edge. This leaves the plan, tool
+execution, confirmation and evidence selection protocols unchanged.
+
+Final effective core on dev and production
+`8439ab8386c2905d79f7a800b0a6609eb2d388086eb7679c574b9ab040349ea2`.
+Formatter hashes are unchanged from the preceding rollout. To roll back this
+increment only, the host directory is `/var/lib/pank-agent/coloc1213b` and
+the script is `colocdeployb.py` with the same site and rollback arguments.
+Always check which increment is active before a rollback.

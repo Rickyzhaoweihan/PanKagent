@@ -330,6 +330,7 @@ ENRICHMENT = """Continue the second loop with the SAME schema, tools and retaine
 Choose ONE extension strategy. (1) Unconstrained overview: expand same-type nodes/relationships around the anchors within the retrieval budget. (2) Context-constrained question: explore OTHER relationship types directly connected to the established entities. Do not broaden the original relationship to other cells, directions, conditions, populations or loci, and do not replace its named entities with other members of the same class. Apply this strategy to BOTH executed queries and proposed follow-up questions. Preserve applicable context filters for new relationships according to the schema; never invent fields or force a context-independent annotation to be condition-specific. Treat this as background, not proof of the original constrained relationship. Prefer relevant, strong evidence using schema priorities.
 Before proposing a follow-up, inspect actual nonempty records for the specific anchored entities AND the relationship the question names. A retained query for one relationship cannot ground a proposed different relationship merely because it contains the same gene. Schema availability is not observed evidence. If the needed records are not retained, run a focused diagnostic query now (at most two); then propose only questions its results support. If it returns nothing or feasibility remains unverified, omit that candidate. A comparison requires observations for both named sides. Do not propose unchecked joins, extra pagination, repetition of the original question, or questions that relax the original constraints.
 Keep follow-up-only diagnostic queries UNSELECTED. Select relevant background as context only when it helps explain the current answer, clearly distinguished from the main evidence. Finish with zero to three concise follow_up_candidates. For each, cite query_ids that actually contain the proposed relationship and a rationale stating the observed feasibility, not a plan to verify it later. An empty list is correct when no grounded extension exists. Do not answer these future questions now.
+Mandatory signal verification takes priority over optional extensions. If an enrichment or diagnostic query reveals SIGNAL_COLOC_WITH, check the corresponding GWAS lead(s) against the recorded trait with PART_OF_GWAS_SIGNAL immediately, before selecting background or finishing. A GWAS lead field on the coloc edge is not the membership query. This is verification of the same signal, not a new extension. Retain the verified membership together with any selected coloc record.
 """
 
 
@@ -833,6 +834,12 @@ class Agent:
                                                   for b in pattern["nodes"][i+1:]] if pattern.get("distinct_nodes") else [],
                                               "empty_result_meaning": "An empty result means no match for this entire conjunction. It does not establish that any individual node, edge, or less constrained pattern is absent. Any absence claim must name the exact tested scope.",
                                               "scope_is_question_equivalent": "Not verified by the tool; judge whether all and only the original conditions are represented."})
+                            if any(edge.get("type") == "SIGNAL_COLOC_WITH" for edge in selected["graph"]["edges"]):
+                                output["signal_verification"] = (
+                                    "Check gwas_lead_vars and the trait on these coloc records now. Before finish, query "
+                                    "PART_OF_GWAS_SIGNAL for those leads and that trait unless already checked. "
+                                    "When selecting coloc evidence, also select the verified GWAS membership results. "
+                                    "Preserve independently verified nonlead membership for any user-named variant.")
                     else:
                         raise Feedback("Unknown tool; use a listed tool")
                 except Exception as exc:
